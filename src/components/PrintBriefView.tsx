@@ -14,6 +14,7 @@ export const PrintBriefView: React.FC<PrintBriefViewProps> = ({ data }) => {
   const unclear = data.auditItems.filter((i) => i.status === 'unclear').length;
   const missing = data.auditItems.filter((i) => i.status === 'missing').length;
   const includedQuestions = data.clientQuestions.filter((q) => q.included);
+  const contradictions = data.contradictions ?? [];
 
   return (
     <div className="hidden print-only mx-auto max-w-3xl text-[#1C1917]">
@@ -45,6 +46,22 @@ export const PrintBriefView: React.FC<PrintBriefViewProps> = ({ data }) => {
           ))}
         </dl>
       </section>
+
+      {contradictions.length > 0 && (
+        <section className="mt-6 print-avoid-break">
+          <h2 className="font-serif text-lg font-semibold border-b border-[#E5DFD3] pb-1.5">
+            Conflicting Statements Flagged as Unclear
+          </h2>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {contradictions.map((c) => (
+              <li key={c.id}>
+                <span className="font-semibold">{c.topic}:</span> &ldquo;{c.quoteA}&rdquo; vs.
+                &ldquo;{c.quoteB}&rdquo; — {c.reason}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-6 print-avoid-break">
         <h2 className="font-serif text-lg font-semibold border-b border-[#E5DFD3] pb-1.5">

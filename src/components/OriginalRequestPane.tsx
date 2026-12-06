@@ -4,6 +4,7 @@ import {
   MAX_REQUEST_CHARS,
   PROJECT_TYPE_LABELS,
   type AuditItem,
+  type ContradictionItem,
   type ProjectType,
   type TextSpan,
   type VagueTermFlag,
@@ -23,6 +24,7 @@ function buildAnnotatedSegments(
   source: string,
   auditItems: AuditItem[],
   vagueTerms: VagueTermFlag[],
+  contradictions: ContradictionItem[],
   activeSpan: TextSpan | null,
 ): HighlightSegment[] {
   const candidates: Array<{
@@ -65,7 +67,33 @@ function buildAnnotatedSegments(
     });
   }
 
-  // Sort by highest priority first, then shorter/more specific spans first for crisp nested visibility
+  for (const c of contradictions) {
+    if (c.spanA) {
+      const isActive =
+        activeSpan && activeSpan.start === c.spanA.start && activeSpan.end === c.spanA.end;
+      candidates.push({
+        start: Math.max(0, c.spanA.start),
+        end: Math.min(source.length, c.spanA.end),
+        kind: 'unclear',
+        refId: c.id,
+        priority: isActive ? 100 : 35,
+        label: `Contradiction: ${c.topic}`,
+      });
+    }
+    if (c.spanB) {
+      const isActive =
+        activeSpan && activeSpan.start === c.spanB.start && activeSpan.end === c.spanB.end;
+      candidates.push({
+        start: Math.max(0, c.spanB.start),
+        end: Math.min(source.length, c.spanB.end),
+        kind: 'unclear',
+        refId: c.id,
+        priority: isActive ? 100 : 35,
+        label: `Contradiction: ${c.topic}`,
+      });
+    }
+  }
+
   candidates.sort((a, b) => {
     if (b.priority !== a.priority) return b.priority - a.priority;
     return a.end - a.start - (b.end - b.start);
@@ -112,23 +140,26 @@ interface OriginalRequestPaneProps {
   onProjectTypeChange: (type: ProjectType) => void;
   onAnalyze: () => void;
   onLoadSample: (sample: SampleRequest) => void;
-  onClear: () => void;
+  onClearAndReset: () => void;
   isLoading: boolean;
   hasAnalysis: boolean;
   isEditingRaw: boolean;
   onToggleEditRaw: (editing: boolean) => void;
-  preMaskBackup: string | null;
+  maskedTokenCount: number;
+  autoRestoreMasked: boolean;
+  onToggleAutoRestoreMasked: (checked: boolean) => void;
   onMaskPii: () => void;
   onUndoMaskPii: () => void;
   auditItems: AuditItem[];
   vagueTerms: VagueTermFlag[];
+  contradictions: ContradictionItem[];
   activeHighlightSpan: TextSpan | null;
   onClickAnnotatedSpan: (refId: string, span: TextSpan) => void;
   analyzedSourceText: string | null;
   samplesSectionRef?: React.RefObject<HTMLDivElement | null>;
 }
 
-const PROJECT_TYPES: ProjectType[] = ['website', 'app', 'redesign', 'other'];
+const PROJECT_TYPES: ProjectType[] = ['website', 'app', 'video', 'other'];
 
 export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
   requestText,
@@ -137,16 +168,19 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
   onProjectTypeChange,
   onAnalyze,
   onLoadSample,
-  onClear,
+  onClearAndReset,
   isLoading,
   hasAnalysis,
   isEditingRaw,
   onToggleEditRaw,
-  preMaskBackup,
+  maskedTokenCount,
+  autoRestoreMasked,
+  onToggleAutoRestoreMasked,
   onMaskPii,
   onUndoMaskPii,
   auditItems,
   vagueTerms,
+  contradictions,
   activeHighlightSpan,
   onClickAnnotatedSpan,
   analyzedSourceText,
@@ -160,8 +194,14 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
 
   const segments = useMemo(() => {
     if (!showAnnotated || !analyzedSourceText) return [];
-    return buildAnnotatedSegments(analyzedSourceText, auditItems, vagueTerms, activeHighlightSpan);
-  }, [showAnnotated, analyzedSourceText, auditItems, vagueTerms, activeHighlightSpan]);
+    return buildAnnotatedSegments(
+      analyzedSourceText,
+      auditItems,
+      vagueTerms,
+      contradictions,
+      activeHighlightSpan,
+    );
+  }, [showAnnotated, analyzedSourceText, auditItems, vagueTerms, contradictions, activeHighlightSpan]);
 
   useEffect(() => {
     if (activeHighlightSpan && activeMarkRef.current) {
@@ -173,6 +213,14 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
   const nearLimit = charCount > MAX_REQUEST_CHARS * 0.85;
   const isModifiedSinceAnalysis =
     hasAnalysis && analyzedSourceText !== null && requestText.trim() !== analyzedSourceText.trim();
+
+  const piiSummaryParts = [
+    pii.emails.length > 0 ? `${pii.emails.length} email${pii.emails.length > 1 ? 's' : ''}` : null,
+    pii.phones.length > 0
+      ? `${pii.phones.length} phone number${pii.phones.length > 1 ? 's' : ''}`
+      : null,
+    pii.links.length > 0 ? `${pii.links.length} link${pii.links.length > 1 ? 's' : ''}` : null,
+  ].filter(Boolean);
 
   return (
     <section
@@ -187,7 +235,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
           </h2>
           <p className="mt-0.5 text-xs text-[#57534E]">
             {showAnnotated
-              ? 'Kept on screen beside the brief so nothing is invented or missed.'
+              ? 'Visible beside the brief at all times so nothing is invented or missed.'
               : 'Paste one chat message or email, choose the project type, and analyze.'}
           </p>
         </div>
@@ -216,9 +264,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
       {/* Project type selector */}
       <div className="border-b border-[#E5DFD3] bg-[#FBF9F5] px-5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[#57534E]">
-            Scoping checklist
-          </span>
+          <span className="text-xs font-medium text-[#57534E]">Scoping checklist</span>
           <div
             role="group"
             aria-label="Project type"
@@ -232,9 +278,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                   type="button"
                   onClick={() => onProjectTypeChange(type)}
                   className={`min-h-8 px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-[#1C1917] text-white'
-                      : 'text-[#57534E] hover:text-[#1C1917]'
+                    active ? 'bg-[#1C1917] text-white' : 'text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
                   {PROJECT_TYPE_LABELS[type]}
@@ -245,7 +289,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
         </div>
       </div>
 
-      {/* Main body: either Annotated Source Ledger or Raw Textarea */}
+      {/* Main body */}
       <div className="p-5">
         {showAnnotated ? (
           <div>
@@ -286,7 +330,6 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
               })}
             </div>
 
-            {/* Quiet editorial legend — unboxed typography, no pills */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-1.5">
@@ -302,7 +345,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                     aria-hidden="true"
                     className="inline-block h-2.5 w-4 bg-[#FDF3D7] border-b border-[#92400E]"
                   />
-                  Unclear or vague wording
+                  Unclear, vague, or conflicting
                 </span>
               </div>
               <span className="font-mono tabular-nums text-[11px] text-[#57534E]">
@@ -312,6 +355,12 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
           </div>
         ) : (
           <div>
+            {/* Section 6 Honest Disclosure directly above the paste box */}
+            <p className="mb-2 text-xs text-[#57534E]">
+              Your pasted text is sent to an AI provider for extraction and is never stored on our
+              server.
+            </p>
+
             <label htmlFor="client-request-input" className="sr-only">
               Paste client project request
             </label>
@@ -326,9 +375,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
             />
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
-              <span>
-                Untrusted text is analyzed as data only; every confirmed point must cite your text.
-              </span>
+              <span>Budget figures stay unmasked by default since budget is a scope requirement.</span>
               <span
                 className={`font-mono tabular-nums ${
                   nearLimit ? 'font-medium text-[#991B1B]' : 'text-[#57534E]'
@@ -338,7 +385,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
               </span>
             </div>
 
-            {/* Pre-send PII check banner */}
+            {/* Pre-send PII & link masking banner */}
             {pii.totalCount > 0 && (
               <div
                 role="status"
@@ -350,21 +397,13 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                     aria-hidden="true"
                   />
                   <div>
-                    <span className="font-semibold text-[#92400E]">Contact details detected</span>
+                    <span className="font-semibold text-[#92400E]">
+                      Sensitive details detected before sending
+                    </span>
                     <span className="text-[#57534E]">
                       {' '}
-                      —{' '}
-                      {[
-                        pii.emails.length > 0
-                          ? `${pii.emails.length} email${pii.emails.length > 1 ? 's' : ''}`
-                          : null,
-                        pii.phones.length > 0
-                          ? `${pii.phones.length} phone number${pii.phones.length > 1 ? 's' : ''}`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' and ')}{' '}
-                      found before sending.
+                      — {piiSummaryParts.join(', ')} found. Replace with placeholders like{' '}
+                      <span className="font-mono">[EMAIL_1]</span> before sending.
                     </span>
                   </div>
                 </div>
@@ -373,22 +412,38 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                   onClick={onMaskPii}
                   className="min-h-8 border border-[#92400E]/40 bg-white px-3 py-1 text-xs font-medium text-[#92400E] transition-colors hover:bg-[#92400E] hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Mask contact details
+                  Mask before sending
                 </button>
               </div>
             )}
 
-            {preMaskBackup !== null && pii.totalCount === 0 && (
-              <div className="mt-3 flex items-center justify-between gap-3 border border-[#E5DFD3] bg-[#F3EFE8] px-3.5 py-2 text-xs text-[#57534E]">
-                <span>Emails and phone numbers masked locally before analysis.</span>
-                <button
-                  type="button"
-                  onClick={onUndoMaskPii}
-                  className="inline-flex items-center gap-1 font-medium text-[#1E3A8A] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  Undo mask
-                </button>
+            {maskedTokenCount > 0 && (
+              <div className="mt-3 space-y-2 border border-[#E5DFD3] bg-[#F3EFE8] px-3.5 py-2.5 text-xs text-[#1C1917]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <span className="font-mono tabular-nums font-semibold">
+                      {maskedTokenCount}
+                    </span>{' '}
+                    item{maskedTokenCount === 1 ? '' : 's'} masked with placeholders locally.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onUndoMaskPii}
+                    className="inline-flex items-center gap-1 font-medium text-[#1E3A8A] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    Undo mask
+                  </button>
+                </div>
+                <label className="inline-flex items-center gap-2 text-[#57534E] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoRestoreMasked}
+                    onChange={(e) => onToggleAutoRestoreMasked(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#1E3A8A]"
+                  />
+                  Restore original emails, phones, and links in my browser after analysis
+                </label>
               </div>
             )}
 
@@ -407,14 +462,14 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                       ? 'Re-analyze Request'
                       : 'Analyze Request'}
                 </button>
-                {requestText.length > 0 && (
+                {(requestText.length > 0 || hasAnalysis) && (
                   <button
                     type="button"
-                    onClick={onClear}
+                    onClick={onClearAndReset}
                     disabled={isLoading}
-                    className="min-h-10 px-3 py-2 text-sm font-medium text-[#57534E] transition-colors hover:text-[#1C1917] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-10 px-3 py-2 text-sm font-medium text-[#57534E] transition-colors hover:text-[#991B1B] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Clear
+                    Clear &amp; Reset
                   </button>
                 )}
               </div>
@@ -429,7 +484,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
         className="border-t border-[#E5DFD3] bg-[#FBF9F5] px-5 py-4"
       >
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-[#1C1917]">Sample client requests</h3>
+          <h3 className="text-xs font-semibold text-[#1C1917]">Built-in sample requests</h3>
           <span className="text-xs text-[#57534E]">Click to load</span>
         </div>
         <div className="mt-2.5 divide-y divide-[#E5DFD3] border-t border-[#E5DFD3]">
@@ -449,9 +504,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                   {sample.channel} · {PROJECT_TYPE_LABELS[sample.projectType]}
                 </span>
               </div>
-              <span className="mt-0.5 text-xs text-[#57534E] line-clamp-1">
-                {sample.summary}
-              </span>
+              <span className="mt-0.5 text-xs text-[#57534E] line-clamp-1">{sample.summary}</span>
             </button>
           ))}
         </div>

@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import {
   MAX_CLIENT_QUESTIONS,
   ORIGIN_LABELS,
+  type BriefAnalysisResult,
   type ClientQuestion,
   type QuestionPriority,
 } from '../types/brief.ts';
+import { formatQuestionsAsChat, formatQuestionsAsEmail } from '../utils/exporters.ts';
 
 interface ClientQuestionsTabProps {
+  analysis: BriefAnalysisResult;
   questions: ClientQuestion[];
   onToggleQuestion: (id: string) => void;
   onUpdateQuestionText: (id: string, text: string) => void;
@@ -15,8 +18,7 @@ interface ClientQuestionsTabProps {
   onAddQuestion: (question: string, priority: QuestionPriority) => void;
   onRemoveQuestion: (id: string) => void;
   onSelectAll: (included: boolean) => void;
-  onCopyEmail: () => void;
-  onCopyChat: () => void;
+  onCopyFormatted: (format: 'email' | 'chat', text: string) => void;
 }
 
 const PRIORITY_STYLES: Record<QuestionPriority, { label: string; textClass: string }> = {
@@ -26,6 +28,7 @@ const PRIORITY_STYLES: Record<QuestionPriority, { label: string; textClass: stri
 };
 
 export const ClientQuestionsTab: React.FC<ClientQuestionsTabProps> = ({
+  analysis,
   questions,
   onToggleQuestion,
   onUpdateQuestionText,
@@ -33,13 +36,19 @@ export const ClientQuestionsTab: React.FC<ClientQuestionsTabProps> = ({
   onAddQuestion,
   onRemoveQuestion,
   onSelectAll,
-  onCopyEmail,
-  onCopyChat,
+  onCopyFormatted,
 }) => {
   const [newQuestion, setNewQuestion] = useState('');
   const [newPriority, setNewPriority] = useState<QuestionPriority>('high');
+  const [messageFormat, setMessageFormat] = useState<'email' | 'chat'>('email');
 
   const selectedCount = questions.filter((q) => q.included).length;
+
+  const formattedPreview = useMemo(() => {
+    return messageFormat === 'email'
+      ? formatQuestionsAsEmail(analysis)
+      : formatQuestionsAsChat(analysis);
+  }, [analysis, messageFormat]);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,35 +60,56 @@ export const ClientQuestionsTab: React.FC<ClientQuestionsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Action header */}
+      {/* Action header with Email / Short Chat format toggle */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5DFD3] pb-4">
         <div>
           <p className="font-mono text-sm tabular-nums text-[#1C1917]">
             {selectedCount} of {questions.length} selected
           </p>
           <p className="mt-0.5 text-xs text-[#57534E]">
-            Prioritized suggestions (capped at {MAX_CLIENT_QUESTIONS} from analysis). Tick what you want to send—nothing is sent automatically.
+            Prioritized suggestions (capped at {MAX_CLIENT_QUESTIONS} from analysis). Tick what you
+            want to send—nothing is sent automatically.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Reply format"
+            className="inline-flex items-center border border-[#E5DFD3] bg-[#FBF9F5] p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setMessageFormat('email')}
+              className={`min-h-8 px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                messageFormat === 'email'
+                  ? 'bg-[#1C1917] text-white'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
+              }`}
+            >
+              Email
+            </button>
+            <button
+              type="button"
+              onClick={() => setMessageFormat('chat')}
+              className={`min-h-8 px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                messageFormat === 'chat'
+                  ? 'bg-[#1C1917] text-white'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
+              }`}
+            >
+              Short Chat
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={onCopyEmail}
+            onClick={() => onCopyFormatted(messageFormat, formattedPreview)}
             disabled={selectedCount === 0}
             className="inline-flex min-h-9 items-center gap-1.5 rounded bg-[#1E3A8A] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#172F72] disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            Copy as Email
-          </button>
-          <button
-            type="button"
-            onClick={onCopyChat}
-            disabled={selectedCount === 0}
-            className="inline-flex min-h-9 items-center gap-1.5 border border-[#E5DFD3] bg-[#FBF9F5] px-3.5 py-1.5 text-xs font-medium text-[#1C1917] transition-colors hover:border-[#1C1917]/40 disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            Copy as Chat Message
+            Copy {messageFormat === 'email' ? 'Email' : 'Chat Message'}
           </button>
         </div>
       </div>
@@ -154,9 +184,7 @@ export const ClientQuestionsTab: React.FC<ClientQuestionsTabProps> = ({
                     </span>
                     <span
                       className={
-                        q.origin === 'user'
-                          ? 'font-semibold text-[#1E3A8A]'
-                          : 'text-[#57534E]'
+                        q.origin === 'user' ? 'font-semibold text-[#1E3A8A]' : 'text-[#57534E]'
                       }
                     >
                       {ORIGIN_LABELS[q.origin]}
@@ -171,9 +199,7 @@ export const ClientQuestionsTab: React.FC<ClientQuestionsTabProps> = ({
                     className="mt-1.5 w-full resize-y border border-transparent bg-[#FBF9F5] px-2.5 py-1.5 text-sm leading-relaxed text-[#1C1917] hover:border-[#E5DFD3] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
                   />
 
-                  {q.reason && (
-                    <p className="mt-1 text-xs text-[#57534E]">{q.reason}</p>
-                  )}
+                  {q.reason && <p className="mt-1 text-xs text-[#57534E]">{q.reason}</p>}
                 </div>
 
                 <button
@@ -222,6 +248,21 @@ export const ClientQuestionsTab: React.FC<ClientQuestionsTabProps> = ({
           Add Question
         </button>
       </form>
+
+      {/* Live preview of ready-to-send Email or Short Chat reply */}
+      {selectedCount > 0 && (
+        <div className="border-t border-[#E5DFD3] pt-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-xs font-semibold text-[#1C1917]">
+              Ready-to-copy preview ({messageFormat === 'email' ? 'Email' : 'Short chat'})
+            </h3>
+            <span className="text-xs text-[#57534E]">Updates live as you tick or edit</span>
+          </div>
+          <pre className="mt-2 whitespace-pre-wrap break-words border border-[#E5DFD3] bg-[#FBF9F5] p-3.5 font-mono text-xs leading-relaxed text-[#1C1917]">
+            {formattedPreview}
+          </pre>
+        </div>
+      )}
     </div>
   );
 };

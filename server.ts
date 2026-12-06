@@ -1,16 +1,16 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { MAX_REQUEST_CHARS, type ProjectType } from './src/types/brief.ts';
 import { analyzeRequestWithGemini } from './server/gemini.ts';
-import { buildVerifiedAnalysis } from './server/verifier.ts';
+import { buildDeterministicFallbackAnalysis, buildVerifiedAnalysis } from './server/verifier.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const VALID_PROJECT_TYPES = new Set<ProjectType>(['website', 'app', 'redesign', 'other']);
+const VALID_PROJECT_TYPES = new Set<ProjectType>(['website', 'app', 'video', 'other']);
 
 // Per-IP sliding-window rate limiter (15 analysis requests per minute per IP)
 const RATE_WINDOW_MS = 60_000;
@@ -31,7 +31,6 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number }
   timestamps.push(now);
   ipRequestLog.set(ip, timestamps);
 
-  // Prevent unbounded memory growth from stale IPs
   if (ipRequestLog.size > 2000) {
     for (const [key, list] of ipRequestLog.entries()) {
       if (list.every((ts) => now - ts >= RATE_WINDOW_MS)) {
@@ -43,6 +42,103 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number }
   return { allowed: true, retryAfterSec: 0 };
 }
 
+function classifyErrorForUser(err: unknown): { errorType: string; userMessage: string } {
+  const raw = err instanceof Error ? err.message : '';
+  if (raw.includes('GEMINI_API_KEY')) {
+    return {
+      errorType: 'missing_api_key',
+      userMessage: 'AI service key is not configured on the server.',
+    };
+  }
+  if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED')) {
+    return {
+      errorType: 'auth_error',
+      userMessage:
+        'Gemini API authentication failed. Please check the API key in Settings > Secrets.',
+    };
+  }
+  if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
+    return {
+      errorType: 'quota_or_rate_limit',
+      userMessage: 'Gemini API quota or rate limit was reached.',
+    };
+  }
+  if (raw.includes('timed out')) {
+    return {
+      errorType: 'timeout',
+      userMessage: 'The AI analysis timed out before responding.',
+    };
+  }
+  if (raw.includes('Zod') || raw.includes('JSON')) {
+    return {
+      errorType: 'schema_validation_failed',
+      userMessage: 'The AI returned an invalid response structure even after retrying.',
+    };
+  }
+  return {
+    errorType: 'upstream_error',
+    userMessage: 'The AI model could not be reached right now.',
+  };
+}
+
+async function handleAnalyse(req: Request, res: Response): Promise<void> {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(rate.retryAfterSec));
+    res.status(429).json({
+      error: `Too many requests from this IP. Please wait ${rate.retryAfterSec} seconds and try again.`,
+    });
+    return;
+  }
+
+  const body = req.body as { requestText?: unknown; projectType?: unknown };
+  if (typeof body?.requestText !== 'string') {
+    res.status(400).json({ error: 'Please paste a project request before analyzing.' });
+    return;
+  }
+
+  const requestText = body.requestText.trim();
+  if (requestText.length === 0) {
+    res.status(400).json({ error: 'Project request cannot be empty.' });
+    return;
+  }
+
+  if (requestText.length > MAX_REQUEST_CHARS) {
+    res.status(400).json({
+      error: `Project request exceeds the ${MAX_REQUEST_CHARS.toLocaleString()} character limit.`,
+    });
+    return;
+  }
+
+  const rawType = typeof body.projectType === 'string' ? body.projectType : 'website';
+  const projectType: ProjectType = VALID_PROJECT_TYPES.has(rawType as ProjectType)
+    ? (rawType as ProjectType)
+    : 'website';
+
+  try {
+    const rawModelAnalysis = await analyzeRequestWithGemini(requestText, projectType);
+    const verified = buildVerifiedAnalysis(requestText, projectType, rawModelAnalysis);
+    res.json(verified);
+  } catch (err) {
+    const { errorType, userMessage } = classifyErrorForUser(err);
+    // Privacy rule: error logs record ONLY input length and error type — never the client text.
+    console.error(
+      JSON.stringify({
+        event: 'analyse_fallback',
+        inputLength: requestText.length,
+        projectType,
+        errorType,
+      }),
+    );
+
+    // Per Round 1 Plan: when the model fails or times out, still return the deterministic
+    // vague-word sweep and full Missing scoping checklist alongside a transparent notice.
+    const fallback = buildDeterministicFallbackAnalysis(requestText, projectType, userMessage);
+    res.json(fallback);
+  }
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
@@ -52,69 +148,9 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/analyze', async (req, res) => {
-    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    const rate = checkRateLimit(clientIp);
-    if (!rate.allowed) {
-      res.setHeader('Retry-After', String(rate.retryAfterSec));
-      res.status(429).json({
-        error: `Too many requests from this IP. Please wait ${rate.retryAfterSec} seconds and try again.`,
-      });
-      return;
-    }
-
-    const body = req.body as { requestText?: unknown; projectType?: unknown };
-    if (typeof body?.requestText !== 'string') {
-      res.status(400).json({ error: 'Please paste a project request before analyzing.' });
-      return;
-    }
-
-    const requestText = body.requestText.trim();
-    if (requestText.length === 0) {
-      res.status(400).json({ error: 'Project request cannot be empty.' });
-      return;
-    }
-
-    if (requestText.length > MAX_REQUEST_CHARS) {
-      res.status(400).json({
-        error: `Project request exceeds the ${MAX_REQUEST_CHARS.toLocaleString()} character limit.`,
-      });
-      return;
-    }
-
-    const rawType = typeof body.projectType === 'string' ? body.projectType : 'website';
-    const projectType: ProjectType = VALID_PROJECT_TYPES.has(rawType as ProjectType)
-      ? (rawType as ProjectType)
-      : 'website';
-
-    try {
-      const rawModelAnalysis = await analyzeRequestWithGemini(requestText, projectType);
-      const verified = buildVerifiedAnalysis(requestText, projectType, rawModelAnalysis);
-      res.json(verified);
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to analyze the request right now.';
-
-      if (message.includes('API_KEY_INVALID') || message.includes('PERMISSION_DENIED')) {
-        res.status(403).json({
-          error:
-            'Gemini API authentication failed. Please check the API key configured in Settings > Secrets.',
-        });
-        return;
-      }
-
-      if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
-        res.status(429).json({
-          error: 'Gemini API rate limit reached. Please wait a moment and retry.',
-        });
-        return;
-      }
-
-      res.status(502).json({
-        error: message,
-      });
-    }
-  });
+  // Support both /api/analyse (Round 1 Plan spelling) and /api/analyze
+  app.post('/api/analyse', handleAnalyse);
+  app.post('/api/analyze', handleAnalyse);
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

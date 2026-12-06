@@ -4,6 +4,7 @@ import {
   CATEGORY_LABELS,
   ORIGIN_LABELS,
   type AuditItem,
+  type ContradictionItem,
   type RequirementStatus,
   type TextSpan,
   type VagueTermFlag,
@@ -12,6 +13,7 @@ import {
 interface ScopeAuditTabProps {
   auditItems: AuditItem[];
   vagueTerms: VagueTermFlag[];
+  contradictions: ContradictionItem[];
   focusedRefId: string | null;
   onHighlightSpan: (span: TextSpan, refId: string) => void;
   onResolveItem: (itemId: string, answerText: string, addToChecklist: boolean) => void;
@@ -29,6 +31,7 @@ const STATUS_DISPLAY: Record<RequirementStatus, { label: string; textClass: stri
 export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
   auditItems,
   vagueTerms,
+  contradictions,
   focusedRefId,
   onHighlightSpan,
   onResolveItem,
@@ -115,12 +118,64 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
         </div>
       </div>
 
+      {/* Detected Contradictions — shown side by side as Unclear when found */}
+      {contradictions.length > 0 && (
+        <section
+          aria-label="Conflicting statements detected"
+          className="border border-[#E5DFD3] bg-[#FDF3D7]/45 p-4"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-serif text-base font-semibold text-[#1C1917]">
+              Conflicting Statements Detected
+            </h3>
+            <span className="text-xs font-semibold text-[#92400E]">
+              Unclear · {contradictions.length} conflict{contradictions.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <div className="mt-3 divide-y divide-[#E5DFD3] border-t border-[#E5DFD3]">
+            {contradictions.map((c) => {
+              const isFocused = focusedRefId === c.id;
+              return (
+                <div
+                  key={c.id}
+                  id={`audit-item-${c.id}`}
+                  className={`py-3 ${isFocused ? 'bg-[#FDF3D7] px-2 -mx-2' : ''}`}
+                >
+                  <p className="text-xs font-semibold text-[#1C1917]">{c.topic}</p>
+                  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => c.spanA && onHighlightSpan(c.spanA, c.id)}
+                      className="border border-[#E5DFD3] bg-white p-2.5 text-left font-mono text-xs text-[#92400E] transition-colors hover:border-[#1E3A8A] cursor-pointer"
+                    >
+                      <span className="block font-sans text-[11px] font-medium text-[#57534E]">
+                        Phrase 1 · Client text
+                      </span>
+                      <span className="mt-1 block">&ldquo;{c.quoteA}&rdquo;</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => c.spanB && onHighlightSpan(c.spanB, c.id)}
+                      className="border border-[#E5DFD3] bg-white p-2.5 text-left font-mono text-xs text-[#92400E] transition-colors hover:border-[#1E3A8A] cursor-pointer"
+                    >
+                      <span className="block font-sans text-[11px] font-medium text-[#57534E]">
+                        Phrase 2 · Client text
+                      </span>
+                      <span className="mt-1 block">&ldquo;{c.quoteB}&rdquo;</span>
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-[#57534E]">{c.reason}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Audit list */}
       <div className="divide-y divide-[#E5DFD3] border-b border-[#E5DFD3]">
         {filteredItems.length === 0 ? (
-          <p className="py-8 text-sm text-[#57534E]">
-            No items match this status filter.
-          </p>
+          <p className="py-8 text-sm text-[#57534E]">No items match this status filter.</p>
         ) : (
           filteredItems.map((item) => {
             const statusStyle = STATUS_DISPLAY[item.status];
@@ -136,7 +191,6 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                   isFocused ? 'bg-[#F3EFE8]/90 px-3 -mx-3' : ''
                 }`}
               >
-                {/* Unboxed metadata header: Status · Category · Origin */}
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className={`font-semibold ${statusStyle.textClass}`}>
@@ -151,9 +205,7 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                     </span>
                     <span
                       className={
-                        isUserResolved
-                          ? 'font-semibold text-[#1E3A8A]'
-                          : 'text-[#57534E]'
+                        isUserResolved ? 'font-semibold text-[#1E3A8A]' : 'text-[#57534E]'
                       }
                     >
                       {ORIGIN_LABELS[item.origin]}
@@ -170,7 +222,6 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                     )}
                   </div>
 
-                  {/* Resolution trigger */}
                   <div className="flex items-center gap-2">
                     {isUserResolved ? (
                       <>
@@ -205,20 +256,14 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                   </div>
                 </div>
 
-                {/* Title and summary */}
                 <h3 className="mt-1.5 text-[15px] font-semibold text-[#1C1917]">{item.label}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-[#1C1917]/90">
-                  {item.summary}
-                </p>
+                <p className="mt-1 text-sm leading-relaxed text-[#1C1917]/90">{item.summary}</p>
 
-                {/* Verbatim client quote button */}
                 {item.quote && (
                   <div className="mt-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        item.quoteSpan && onHighlightSpan(item.quoteSpan, item.id)
-                      }
+                      onClick={() => item.quoteSpan && onHighlightSpan(item.quoteSpan, item.id)}
                       className="inline-flex items-baseline gap-1.5 text-left font-mono text-xs text-[#57534E] transition-colors hover:text-[#1E3A8A] cursor-pointer"
                     >
                       <CornerDownRight
@@ -232,14 +277,10 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                   </div>
                 )}
 
-                {/* Reason for Unclear or Missing */}
                 {item.reason && (
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#57534E]">
-                    {item.reason}
-                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#57534E]">{item.reason}</p>
                 )}
 
-                {/* Inline resolution drawer */}
                 {isResolving && (
                   <div className="mt-3 border border-[#E5DFD3] bg-[#FBF9F5] p-3.5">
                     <label
@@ -253,7 +294,7 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                       value={draftAnswer}
                       onChange={(e) => setDraftAnswer(e.target.value)}
                       rows={2}
-                      placeholder="Example: 4 pages (Home, Menu, Catering, Contact) — confirmed on call"
+                      placeholder="Example: 4 pages (Home, Services, About, Contact) — confirmed on call"
                       className="mt-2 w-full border border-[#E5DFD3] bg-white px-3 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none"
                     />
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -304,7 +345,8 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
           </span>
         </div>
         <p className="mt-1 text-xs text-[#57534E]">
-          Subjective adjectives, unquantified deadlines, and open-ended phrases found in the request.
+          Checked against our freelance vague-word list after every run. Click any phrase to locate
+          it in the client&rsquo;s text.
         </p>
 
         {vagueTerms.length === 0 ? (
@@ -318,18 +360,24 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
               return (
                 <li
                   key={vt.id}
-                  className={`flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 ${
-                    isFocused ? 'bg-[#FDF3D7]/60 px-2.5 -mx-2.5' : ''
-                  }`}
+                  id={`audit-item-${vt.id}`}
+                  className={`py-3 ${isFocused ? 'bg-[#FDF3D7]/60 px-2.5 -mx-2.5' : ''}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => vt.span && onHighlightSpan(vt.span, vt.id)}
-                    className="font-mono text-xs font-medium text-[#92400E] underline decoration-[#92400E]/40 underline-offset-4 hover:text-[#1E3A8A] text-left shrink-0 cursor-pointer"
-                  >
-                    &ldquo;{vt.quote}&rdquo;
-                  </button>
-                  <span className="text-sm text-[#1C1917]/90 sm:text-right">{vt.reason}</span>
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                    <button
+                      type="button"
+                      onClick={() => vt.span && onHighlightSpan(vt.span, vt.id)}
+                      className="font-mono text-xs font-medium text-[#92400E] underline decoration-[#92400E]/40 underline-offset-4 hover:text-[#1E3A8A] text-left shrink-0 cursor-pointer"
+                    >
+                      &ldquo;{vt.quote}&rdquo;
+                    </button>
+                    <span className="text-sm text-[#1C1917]/90 sm:text-right">{vt.reason}</span>
+                  </div>
+                  {vt.suggestedQuestion && (
+                    <p className="mt-1 text-xs text-[#57534E]">
+                      Suggested ask: {vt.suggestedQuestion}
+                    </p>
+                  )}
                 </li>
               );
             })}

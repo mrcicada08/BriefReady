@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Copy, Printer, RefreshCw } from 'lucide-react';
+import { AlertCircle, Copy, Printer, RefreshCw, RotateCcw } from 'lucide-react';
 import {
   TBC_LITERAL,
   type BriefAnalysisResult,
@@ -9,11 +9,10 @@ import {
   type TextSpan,
 } from './types/brief.ts';
 import { SAMPLE_REQUESTS, type SampleRequest } from './data/samples.ts';
-import { maskPii } from './utils/pii.ts';
+import { maskPiiWithPlaceholders } from './utils/pii.ts';
 import {
   formatBriefAsMarkdown,
-  formatQuestionsAsChat,
-  formatQuestionsAsEmail,
+  restoreAnalysisPlaceholders,
 } from './utils/exporters.ts';
 import { TopBar, type WorkspaceTab } from './components/TopBar.tsx';
 import { OriginalRequestPane } from './components/OriginalRequestPane.tsx';
@@ -24,13 +23,23 @@ import { ExportModal } from './components/ExportModal.tsx';
 import { PrintBriefView } from './components/PrintBriefView.tsx';
 import { AnalysisSkeleton } from './components/AnalysisSkeleton.tsx';
 
-const STORAGE_KEY = 'briefready_session_v1';
+const STORAGE_KEY = 'briefready_session_v2';
 
 interface StoredSession {
   requestText: string;
   projectType: ProjectType;
   analysis: BriefAnalysisResult | null;
   baselineAnalysis: BriefAnalysisResult | null;
+}
+
+function normalizeStoredAnalysis(raw: BriefAnalysisResult | null): BriefAnalysisResult | null {
+  if (!raw) return null;
+  return {
+    ...raw,
+    analysisMode: raw.analysisMode ?? 'ai',
+    fallbackNotice: raw.fallbackNotice ?? null,
+    contradictions: raw.contradictions ?? [],
+  };
 }
 
 function loadStoredSession(): StoredSession | null {
@@ -44,12 +53,12 @@ function loadStoredSession(): StoredSession | null {
       projectType:
         parsed.projectType === 'website' ||
         parsed.projectType === 'app' ||
-        parsed.projectType === 'redesign' ||
+        parsed.projectType === 'video' ||
         parsed.projectType === 'other'
           ? parsed.projectType
           : 'website',
-      analysis: parsed.analysis ?? null,
-      baselineAnalysis: parsed.baselineAnalysis ?? parsed.analysis ?? null,
+      analysis: normalizeStoredAnalysis(parsed.analysis ?? null),
+      baselineAnalysis: normalizeStoredAnalysis(parsed.baselineAnalysis ?? parsed.analysis ?? null),
     };
   } catch {
     return null;
@@ -78,6 +87,9 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [preMaskBackup, setPreMaskBackup] = useState<string | null>(null);
+  const [maskedTokenMap, setMaskedTokenMap] = useState<Record<string, string>>({});
+  const [autoRestoreMasked, setAutoRestoreMasked] = useState<boolean>(true);
+
   const [activeHighlightSpan, setActiveHighlightSpan] = useState<TextSpan | null>(null);
   const [focusedRefId, setFocusedRefId] = useState<string | null>(null);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
@@ -125,7 +137,7 @@ export default function App() {
       setFocusedRefId(null);
 
       try {
-        const res = await fetch('/api/analyze', {
+        const res = await fetch('/api/analyse', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -139,10 +151,20 @@ export default function App() {
           throw new Error(payload.error || `Analysis failed (HTTP ${res.status}).`);
         }
 
-        setAnalysis(payload);
-        setBaselineAnalysis(payload);
+        const hasMasks = Object.keys(maskedTokenMap).length > 0 && !textOverride;
+        const finalResult =
+          hasMasks && autoRestoreMasked
+            ? restoreAnalysisPlaceholders(payload, maskedTokenMap)
+            : payload;
+
+        setAnalysis(finalResult);
+        setBaselineAnalysis(finalResult);
         setIsEditingRaw(false);
         setActiveTab('audit');
+
+        if (hasMasks && autoRestoreMasked) {
+          showToast('Analysis complete — masked details restored locally in your browser');
+        }
       } catch (err) {
         setErrorMessage(
           err instanceof Error
@@ -153,7 +175,7 @@ export default function App() {
         setIsLoading(false);
       }
     },
-    [requestText, projectType],
+    [requestText, projectType, maskedTokenMap, autoRestoreMasked, showToast],
   );
 
   const handleRequestTextChange = (next: string) => {
@@ -161,28 +183,41 @@ export default function App() {
     setErrorMessage(null);
     if (preMaskBackup !== null && next === preMaskBackup) {
       setPreMaskBackup(null);
+      setMaskedTokenMap({});
     }
   };
 
   const handleMaskPii = () => {
     setPreMaskBackup(requestText);
-    const masked = maskPii(requestText);
-    setRequestText(masked);
-    showToast('Masked email addresses and phone numbers locally');
+    const { maskedText, tokenMap } = maskPiiWithPlaceholders(requestText);
+    setRequestText(maskedText);
+    setMaskedTokenMap(tokenMap);
+    const count = Object.keys(tokenMap).length;
+    showToast(`Replaced ${count} item${count === 1 ? '' : 's'} with placeholders locally`);
   };
 
   const handleUndoMaskPii = () => {
     if (preMaskBackup !== null) {
       setRequestText(preMaskBackup);
       setPreMaskBackup(null);
-      showToast('Restored original contact details');
+      setMaskedTokenMap({});
+      showToast('Restored original contact details and links');
     }
+  };
+
+  const handleRestoreMaskedInReview = () => {
+    if (!analysis || Object.keys(maskedTokenMap).length === 0) return;
+    const restored = restoreAnalysisPlaceholders(analysis, maskedTokenMap);
+    setAnalysis(restored);
+    setBaselineAnalysis((prev) => (prev ? restoreAnalysisPlaceholders(prev, maskedTokenMap) : prev));
+    showToast('Restored masked emails, phones, and links in this brief');
   };
 
   const handleLoadSample = (sample: SampleRequest) => {
     setRequestText(sample.text);
     setProjectType(sample.projectType);
     setPreMaskBackup(null);
+    setMaskedTokenMap({});
     setErrorMessage(null);
     setIsEditingRaw(true);
     setActiveHighlightSpan(null);
@@ -190,15 +225,23 @@ export default function App() {
     showToast(`Loaded sample: ${sample.title}`);
   };
 
-  const handleClear = () => {
+  const handleClearAndReset = () => {
     setRequestText('');
     setPreMaskBackup(null);
+    setMaskedTokenMap({});
     setAnalysis(null);
     setBaselineAnalysis(null);
     setErrorMessage(null);
     setIsEditingRaw(true);
     setActiveHighlightSpan(null);
     setFocusedRefId(null);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('briefready_session_v1');
+    } catch {
+      // ignore storage errors
+    }
+    showToast('Cleared brief and deleted saved browser data');
   };
 
   const handleResetToIntake = () => {
@@ -221,6 +264,7 @@ export default function App() {
       setRequestText(starter.text);
       setProjectType(starter.projectType);
       setPreMaskBackup(null);
+      setMaskedTokenMap({});
       void runAnalysis(starter.text, starter.projectType);
     }
   };
@@ -241,7 +285,6 @@ export default function App() {
     }, 50);
   };
 
-  // Resolve a Missing or Unclear item with user's answer -> stamped "Added by you"
   const handleResolveItem = (itemId: string, answerText: string, addToChecklist: boolean) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
@@ -443,9 +486,7 @@ export default function App() {
     const order: Record<QuestionPriority, number> = { high: 0, medium: 1, low: 2 };
     setAnalysis((prev) => {
       if (!prev) return prev;
-      const updated = prev.clientQuestions.map((q) =>
-        q.id === id ? { ...q, priority } : q,
-      );
+      const updated = prev.clientQuestions.map((q) => (q.id === id ? { ...q, priority } : q));
       updated.sort((a, b) => order[a.priority] - order[b.priority]);
       return { ...prev, clientQuestions: updated };
     });
@@ -502,6 +543,12 @@ export default function App() {
     }
   };
 
+  const maskedTokenCount = Object.keys(maskedTokenMap).length;
+  const analysisStillHasMaskedTokens =
+    analysis !== null &&
+    maskedTokenCount > 0 &&
+    Object.keys(maskedTokenMap).some((token) => analysis.originalRequest.includes(token));
+
   const counts = analysis
     ? {
         confirmed: analysis.auditItems.filter((i) => i.status === 'confirmed').length,
@@ -523,7 +570,7 @@ export default function App() {
       />
 
       <main className="no-print mx-auto max-w-[1320px] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        {/* Editorial Page Lead — compact and scannable */}
+        {/* Editorial Page Lead */}
         <section className="mb-8 border-b border-[#E5DFD3] pb-6">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
             <div className="max-w-2xl">
@@ -531,8 +578,8 @@ export default function App() {
                 Turn a vague client message into an honest project brief.
               </h1>
               <p className="mt-2.5 text-[15px] leading-relaxed text-[#57534E]">
-                Every confirmed line cites the client&rsquo;s exact words. Vague phrasing is flagged,
-                and omitted scoping decisions stay clearly marked{' '}
+                Every confirmed line cites the client&rsquo;s exact words. Vague phrasing and
+                contradictions are flagged, and omitted scoping decisions stay clearly marked{' '}
                 <span className="font-medium text-[#1C1917]">To be confirmed</span>—never invented.
               </p>
             </div>
@@ -556,6 +603,13 @@ export default function App() {
                 >
                   <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                   Print PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearAndReset}
+                  className="inline-flex min-h-9 items-center gap-1.5 border border-[#E5DFD3] bg-[#FBF9F5] px-3.5 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:border-[#991B1B]/40 hover:text-[#991B1B] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Clear &amp; Reset
                 </button>
               </div>
             )}
@@ -584,6 +638,59 @@ export default function App() {
           </div>
         )}
 
+        {/* Transparent deterministic fallback notice when AI failed or timed out */}
+        {analysis && analysis.analysisMode === 'fallback' && (
+          <div
+            role="status"
+            className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-[#92400E]/35 bg-[#FDF3D7]/70 px-5 py-3.5 text-xs text-[#1C1917]"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#92400E]"
+                aria-hidden="true"
+              />
+              <div>
+                <span className="font-semibold text-[#92400E]">
+                  Word-list &amp; checklist fallback mode
+                </span>
+                <span className="text-[#57534E]">
+                  {' '}
+                  — {analysis.fallbackNotice || 'AI extraction was unavailable.'} Vague terms and
+                  the full Missing scoping checklist were still generated accurately so you can
+                  review, edit, and resolve items right away.
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void runAnalysis()}
+              disabled={isLoading}
+              className="inline-flex min-h-8 items-center gap-1.5 border border-[#92400E]/40 bg-white px-3 py-1 text-xs font-medium text-[#92400E] hover:bg-[#92400E] hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry AI Extraction
+            </button>
+          </div>
+        )}
+
+        {/* Optional local restoration banner if placeholders remain in the analyzed brief */}
+        {analysisStillHasMaskedTokens && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border border-[#E5DFD3] bg-[#F3EFE8] px-5 py-3 text-xs text-[#1C1917]">
+            <span>
+              Placeholders like <span className="font-mono">[EMAIL_1]</span> or{' '}
+              <span className="font-mono">[LINK_1]</span> are still active in this brief.
+            </span>
+            <button
+              type="button"
+              onClick={handleRestoreMaskedInReview}
+              className="inline-flex items-center gap-1.5 font-medium text-[#1E3A8A] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Put original details back in browser
+            </button>
+          </div>
+        )}
+
         {/* Permanent 2-Column Split Workspace */}
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* Left Column: Sticky Original Request Ledger */}
@@ -595,16 +702,19 @@ export default function App() {
               onProjectTypeChange={setProjectType}
               onAnalyze={() => void runAnalysis()}
               onLoadSample={handleLoadSample}
-              onClear={handleClear}
+              onClearAndReset={handleClearAndReset}
               isLoading={isLoading}
               hasAnalysis={analysis !== null}
               isEditingRaw={isEditingRaw}
               onToggleEditRaw={setIsEditingRaw}
-              preMaskBackup={preMaskBackup}
+              maskedTokenCount={maskedTokenCount}
+              autoRestoreMasked={autoRestoreMasked}
+              onToggleAutoRestoreMasked={setAutoRestoreMasked}
               onMaskPii={handleMaskPii}
               onUndoMaskPii={handleUndoMaskPii}
               auditItems={analysis?.auditItems ?? []}
               vagueTerms={analysis?.vagueTerms ?? []}
+              contradictions={analysis?.contradictions ?? []}
               activeHighlightSpan={activeHighlightSpan}
               onClickAnnotatedSpan={handleClickAnnotatedSpan}
               analyzedSourceText={analysis?.originalRequest ?? null}
@@ -687,6 +797,7 @@ export default function App() {
                     <ScopeAuditTab
                       auditItems={analysis.auditItems}
                       vagueTerms={analysis.vagueTerms}
+                      contradictions={analysis.contradictions ?? []}
                       focusedRefId={focusedRefId}
                       onHighlightSpan={handleHighlightSpan}
                       onResolveItem={handleResolveItem}
@@ -712,6 +823,7 @@ export default function App() {
 
                   {activeTab === 'questions' && (
                     <ClientQuestionsTab
+                      analysis={analysis}
                       questions={analysis.clientQuestions}
                       onToggleQuestion={handleToggleQuestion}
                       onUpdateQuestionText={handleUpdateQuestionText}
@@ -719,16 +831,12 @@ export default function App() {
                       onAddQuestion={handleAddQuestion}
                       onRemoveQuestion={handleRemoveQuestion}
                       onSelectAll={handleSelectAllQuestions}
-                      onCopyEmail={() =>
+                      onCopyFormatted={(fmt, text) =>
                         void copyText(
-                          formatQuestionsAsEmail(analysis),
-                          'Copied client questions as email',
-                        )
-                      }
-                      onCopyChat={() =>
-                        void copyText(
-                          formatQuestionsAsChat(analysis),
-                          'Copied client questions as short chat message',
+                          text,
+                          fmt === 'email'
+                            ? 'Copied client questions as email'
+                            : 'Copied client questions as short chat message',
                         )
                       }
                     />
@@ -751,11 +859,14 @@ export default function App() {
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#57534E]">
                   General chatbots fill missing gaps with plausible guesses. BriefReady evaluates
-                  your pasted request against a fixed 10-point scoping checklist for the chosen
-                  project type and verifies every cited phrase in server code.
+                  your pasted request against a fixed 10-point scoping checklist for{' '}
+                  <span className="font-medium text-[#1C1917]">Website</span>,{' '}
+                  <span className="font-medium text-[#1C1917]">App</span>,{' '}
+                  <span className="font-medium text-[#1C1917]">Video</span>, or{' '}
+                  <span className="font-medium text-[#1C1917]">Other</span> projects—and checks
+                  every quote and vague term in server code.
                 </p>
 
-                {/* Three-label contract */}
                 <dl className="mt-6 divide-y divide-[#E5DFD3] border-t border-b border-[#E5DFD3]">
                   <div className="grid grid-cols-1 gap-1.5 py-4 sm:grid-cols-12 sm:gap-4">
                     <dt className="sm:col-span-3 text-sm font-semibold text-[#14532D]">
@@ -772,9 +883,10 @@ export default function App() {
                       Unclear
                     </dt>
                     <dd className="sm:col-span-9 text-sm leading-relaxed text-[#1C1917]/90">
-                      Mentioned using subjective or unquantified language—such as{' '}
+                      Mentioned using subjective, conflicting, or unquantified language—such as{' '}
                       <span className="font-mono text-xs">&ldquo;modern&rdquo;</span>,{' '}
-                      <span className="font-mono text-xs">&ldquo;simple&rdquo;</span>, or{' '}
+                      <span className="font-mono text-xs">&ldquo;nothing fancy&rdquo;</span>,{' '}
+                      <span className="font-mono text-xs">&ldquo;make it pop&rdquo;</span>, or{' '}
                       <span className="font-mono text-xs">&ldquo;quickly&rdquo;</span>—or a claim
                       whose quote failed verification.
                     </dd>
@@ -784,14 +896,14 @@ export default function App() {
                       Missing
                     </dt>
                     <dd className="sm:col-span-9 text-sm leading-relaxed text-[#1C1917]/90">
-                      Required decisions the request never mentions (pages, content owner, deadline,
-                      budget, revision rounds, definition of done). These remain{' '}
+                      Required checklist decisions the request never mentions (pages, content owner,
+                      deadline, budget, review rounds, definition of done). These remain{' '}
                       <span className="italic">To be confirmed</span> until resolved.
                     </dd>
                   </div>
                 </dl>
 
-                {/* Concrete example table matching the problem statement */}
+                {/* Benchmark example table matching Round 1 Plan */}
                 <div className="mt-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="text-sm font-semibold text-[#1C1917]">
@@ -803,6 +915,8 @@ export default function App() {
                         const starter = SAMPLE_REQUESTS[0];
                         setRequestText(starter.text);
                         setProjectType(starter.projectType);
+                        setPreMaskBackup(null);
+                        setMaskedTokenMap({});
                         void runAnalysis(starter.text, starter.projectType);
                       }}
                       className="text-xs font-medium text-[#1E3A8A] hover:underline cursor-pointer"
@@ -849,7 +963,16 @@ export default function App() {
                             definition of done
                           </td>
                           <td className="px-3.5 py-2.5 italic text-[#57534E]">
-                            Shown as To be confirmed in the brief
+                            Shown as &lsquo;To be confirmed&rsquo; in the brief
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="px-3.5 py-2.5 font-semibold text-[#1E3A8A] whitespace-nowrap">
+                            Top question
+                          </td>
+                          <td className="px-3.5 py-2.5 text-[#1C1917]" colSpan={2}>
+                            &ldquo;How many pages do you need, and which ones (for example Home,
+                            Services, Contact)?&rdquo;
                           </td>
                         </tr>
                       </tbody>
@@ -862,7 +985,7 @@ export default function App() {
         </div>
       </main>
 
-      {/* Printable Folio (visible only during Print to PDF) */}
+      {/* Printable Folio */}
       {analysis && <PrintBriefView data={analysis} />}
 
       {/* Copy & Export Modal */}

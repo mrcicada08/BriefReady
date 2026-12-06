@@ -12,44 +12,37 @@ export interface SampleRequest {
 export const SAMPLE_REQUESTS: SampleRequest[] = [
   {
     id: 'vague-modern-site',
-    title: 'Short vague chat message',
+    title: 'Short vague website chat',
     channel: 'Chat message',
     projectType: 'website',
-    summary: 'Classic one-liner leaving out pages, features, content owner, and deadline.',
+    summary: 'The problem statement benchmark: leaves out pages, features, content owner, and deadline.',
     text: 'Build a modern website quickly',
   },
   {
-    id: 'studio-redesign-email',
-    title: 'Partial redesign email with PII & vague terms',
-    channel: 'Client email',
-    projectType: 'redesign',
-    summary: 'Names 3 pages and a tentative month, but includes contact PII and open-ended wording.',
-    text: `Hi there,
+    id: 'vlog-edit-with-pii',
+    title: 'Vlog editing request with links & contact PII',
+    channel: 'WhatsApp / Email',
+    projectType: 'video',
+    summary: 'Tests the Video checklist, vague terms ("engaging", "MrBeast style", "by Friday"), and link/email/phone masking while keeping budget intact.',
+    text: `Hey! Can you edit my new vlog and make it engaging, MrBeast style? Nothing fancy, just tight pacing, subtitles, good music, etc.
 
-We want to refresh our bakery's current site so it feels clean, modern, and easy to use on mobile. We definitely need to update the Home page, Menu page, and a Contact page with an inquiry form and embedded Google Map.
-
-Ideally we want this live sometime next month ASAP because our summer catering season starts soon. We already have our logo and brand colors, though we haven't decided who is updating the menu photos yet. Let's also add online ordering or similar features if it's simple.
-
-You can reach me at clara@hearthstonebakery.example or 415-555-0194 to get started!
-
-Best,
-Clara`,
+Need it by Friday ASAP for our sponsor upload. Our budget is $400 for this edit. You can check our channel style at https://youtube.com/@northstarvlogs or reach me at maya@northstar.example or 415-555-0194 if you need the raw Drive folder!`,
   },
   {
-    id: 'client-portal-spec',
-    title: 'Detailed app request with subtle gaps',
+    id: 'club-app-contradiction',
+    title: 'College club app with conflicting dates',
     channel: 'Project email',
     projectType: 'app',
-    summary: 'Contains clear deadlines and stack notes, while leaving review rounds, budget, and "etc." unsettled.',
-    text: `Hello,
+    summary: 'Tests explicit features alongside a timeline contradiction ("launch by March 15" vs. "deadline is flexible") and open-ended wording.',
+    text: `Hi there,
 
-We need a lightweight web app for our 12-person architectural firm so clients can log in, view project milestones, download PDF drawings, and leave comments on each drawing.
+We need a simple app for our college tech club so members can sign in with their student email, RSVP to workshops, and view the event schedule.
 
-Hard requirements:
-- Must launch by June 15 for our summer client cohort.
-- Built on our existing AWS account; our internal engineer Sam will supply the domain and staging credentials.
-- Two user roles: Admin (our architects) and Client (view + comment only).
+Key details:
+- Two roles: Club Officers (create/edit events) and Members (RSVP and view schedule).
+- Must launch by March 15 before our annual fest, though the deadline is flexible if we decide to add extra features.
+- Our club secretary Priya will provide the club logo and event descriptions.
 
-We want the interface to look minimal and professional, with email notifications, search, etc. Let us know what you think and how quickly we can kick off.`,
+Please make it pop and feel intuitive, with push notifications, member badges, and more. Let us know what you think!`,
   },
 ];

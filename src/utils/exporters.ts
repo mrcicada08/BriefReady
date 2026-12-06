@@ -2,7 +2,87 @@ import {
   ORIGIN_LABELS,
   PROJECT_TYPE_LABELS,
   type BriefAnalysisResult,
+  type TextSpan,
 } from '../types/brief.ts';
+import { restorePlaceholdersInText } from './pii.ts';
+
+function findSimpleSpan(source: string, needle: string | null): TextSpan | null {
+  if (!needle) return null;
+  const idx = source.toLowerCase().indexOf(needle.toLowerCase());
+  if (idx === -1) return null;
+  return { start: idx, end: idx + needle.length };
+}
+
+/**
+ * Restores [EMAIL_1], [PHONE_1], [LINK_1] placeholders inside the analyzed brief
+ * locally in the browser so the AI never saw the private data, while recomputing
+ * exact highlight spans in the restored original request.
+ */
+export function restoreAnalysisPlaceholders(
+  data: BriefAnalysisResult,
+  tokenMap: Record<string, string>,
+): BriefAnalysisResult {
+  const keys = Object.keys(tokenMap);
+  if (keys.length === 0) return data;
+
+  const restore = (text: string) => restorePlaceholdersInText(text, tokenMap);
+  const restoredSource = restore(data.originalRequest);
+
+  return {
+    ...data,
+    projectTitle: restore(data.projectTitle),
+    originalRequest: restoredSource,
+    auditItems: data.auditItems.map((item) => {
+      const restoredQuote = item.quote ? restore(item.quote) : null;
+      return {
+        ...item,
+        summary: restore(item.summary),
+        quote: restoredQuote,
+        quoteSpan: findSimpleSpan(restoredSource, restoredQuote),
+        reason: item.reason ? restore(item.reason) : null,
+        resolutionText: item.resolutionText ? restore(item.resolutionText) : null,
+      };
+    }),
+    vagueTerms: data.vagueTerms.map((vt) => {
+      const restoredQuote = restore(vt.quote);
+      return {
+        ...vt,
+        term: restore(vt.term),
+        quote: restoredQuote,
+        reason: restore(vt.reason),
+        span: findSimpleSpan(restoredSource, restoredQuote),
+      };
+    }),
+    contradictions: (data.contradictions ?? []).map((c) => {
+      const restoredA = restore(c.quoteA);
+      const restoredB = restore(c.quoteB);
+      return {
+        ...c,
+        topic: restore(c.topic),
+        quoteA: restoredA,
+        spanA: findSimpleSpan(restoredSource, restoredA),
+        quoteB: restoredB,
+        spanB: findSimpleSpan(restoredSource, restoredB),
+        reason: restore(c.reason),
+      };
+    }),
+    briefFields: data.briefFields.map((field) => ({
+      ...field,
+      value: restore(field.value),
+      sourceQuote: field.sourceQuote ? restore(field.sourceQuote) : null,
+    })),
+    deliverablesChecklist: data.deliverablesChecklist.map((d) => ({
+      ...d,
+      text: restore(d.text),
+      sourceQuote: d.sourceQuote ? restore(d.sourceQuote) : null,
+    })),
+    clientQuestions: data.clientQuestions.map((q) => ({
+      ...q,
+      question: restore(q.question),
+      reason: restore(q.reason),
+    })),
+  };
+}
 
 export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
   const confirmedCount = data.auditItems.filter((i) => i.status === 'confirmed').length;
@@ -33,6 +113,13 @@ export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
     }
   }
 
+  if ((data.contradictions ?? []).length > 0) {
+    lines.push('', '## Conflicting Statements (Unclear)', '');
+    for (const c of data.contradictions) {
+      lines.push(`- **${c.topic}**: "${c.quoteA}" vs. "${c.quoteB}" — ${c.reason}`);
+    }
+  }
+
   lines.push('', '## Scope Audit & Evidence', '');
   for (const item of data.auditItems) {
     const statusLabel = item.status.charAt(0).toUpperCase() + item.status.slice(1);
@@ -58,14 +145,7 @@ export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
     });
   }
 
-  lines.push(
-    '',
-    '## Original Client Request',
-    '',
-    '```text',
-    data.originalRequest,
-    '```',
-  );
+  lines.push('', '## Original Client Request', '', '```text', data.originalRequest, '```');
 
   return lines.join('\n');
 }
@@ -95,6 +175,13 @@ export function formatBriefAsPlainText(data: BriefAnalysisResult): string {
   } else {
     for (const item of data.deliverablesChecklist) {
       lines.push(`[${item.checked ? 'x' : ' '}] ${item.text} (${ORIGIN_LABELS[item.origin]})`);
+    }
+  }
+
+  if ((data.contradictions ?? []).length > 0) {
+    lines.push('', 'CONFLICTING STATEMENTS (UNCLEAR)', '--------------------------------');
+    for (const c of data.contradictions) {
+      lines.push(`- ${c.topic}: "${c.quoteA}" vs. "${c.quoteB}" (${c.reason})`);
     }
   }
 

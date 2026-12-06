@@ -1,4 +1,4 @@
-export type ProjectType = 'website' | 'app' | 'redesign' | 'other';
+export type ProjectType = 'website' | 'app' | 'video' | 'other';
 
 export type RequirementStatus = 'confirmed' | 'unclear' | 'missing';
 
@@ -52,7 +52,19 @@ export interface VagueTermFlag {
   term: string;
   quote: string;
   reason: string;
+  suggestedQuestion?: string;
   span: TextSpan | null;
+  origin: 'tool';
+}
+
+export interface ContradictionItem {
+  id: string;
+  topic: string;
+  quoteA: string;
+  spanA: TextSpan | null;
+  quoteB: string;
+  spanB: TextSpan | null;
+  reason: string;
   origin: 'tool';
 }
 
@@ -87,8 +99,11 @@ export interface BriefAnalysisResult {
   projectTitle: string;
   originalRequest: string;
   analyzedAt: string;
+  analysisMode: 'ai' | 'fallback';
+  fallbackNotice: string | null;
   auditItems: AuditItem[];
   vagueTerms: VagueTermFlag[];
+  contradictions: ContradictionItem[];
   briefFields: DraftBriefField[];
   deliverablesChecklist: DeliverableChecklistItem[];
   clientQuestions: ClientQuestion[];
@@ -101,7 +116,7 @@ export const TBC_LITERAL = 'To be confirmed';
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   website: 'Website',
   app: 'App',
-  redesign: 'Redesign',
+  video: 'Video',
   other: 'Other',
 };
 

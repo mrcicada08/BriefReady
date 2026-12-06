@@ -5,6 +5,7 @@ import {
   type BriefAnalysisResult,
   type BriefFieldKey,
   type ClientQuestion,
+  type ContradictionItem,
   type DeliverableChecklistItem,
   type DraftBriefField,
   type ProjectType,
@@ -15,6 +16,7 @@ import {
   type VagueTermFlag,
 } from '../src/types/brief.ts';
 import { SCOPING_CHECKLISTS } from './checklists.ts';
+import { FREELANCE_VAGUE_TERM_RULES } from './vagueTerms.ts';
 
 export interface RawModelChecklistMatch {
   checklistKey: string;
@@ -37,6 +39,14 @@ export interface RawModelVagueTerm {
   term: string;
   quote?: string;
   reason: string;
+  suggestedQuestion?: string;
+}
+
+export interface RawModelContradiction {
+  topic: string;
+  quoteA: string;
+  quoteB: string;
+  reason: string;
 }
 
 export interface RawModelDeliverable {
@@ -55,6 +65,7 @@ export interface RawModelAnalysis {
   checklistMatches: RawModelChecklistMatch[];
   extraItems?: RawModelExtraItem[];
   vagueTerms?: RawModelVagueTerm[];
+  contradictions?: RawModelContradiction[];
   confirmedDeliverables?: RawModelDeliverable[];
   clientQuestions?: RawModelQuestion[];
 }
@@ -131,7 +142,7 @@ function stripOuterQuotes(quote: string): string {
 
 /**
  * Verifies that a quoted phrase genuinely appears in the original request text,
- * ignoring case, extra whitespace, and curly vs. straight quotes.
+ * ignoring case, extra spaces, and curly vs. straight quotes.
  * Returns the exact character span in the original source string, or null.
  */
 export function findVerifiedQuoteSpan(source: string, rawQuote?: string | null): TextSpan | null {
@@ -154,73 +165,43 @@ export function findVerifiedQuoteSpan(source: string, rawQuote?: string | null):
   return { start, end };
 }
 
-interface VaguePatternSpec {
-  pattern: RegExp;
-  label: string;
-  reason: string;
-}
-
-const VAGUE_TERM_PATTERNS: VaguePatternSpec[] = [
-  {
-    pattern: /\bmodern\b/gi,
-    label: 'modern',
-    reason: 'modern: subjective visual style; ask for 2–3 reference examples',
-  },
-  {
-    pattern: /\bsimple\b/gi,
-    label: 'simple',
-    reason: 'simple: hides page count and feature boundaries; ask for an explicit list',
-  },
-  {
-    pattern: /\bquickly\b|\bquick\b/gi,
-    label: 'quickly',
-    reason: 'quickly: no calendar date given; ask for a concrete target deadline',
-  },
-  {
-    pattern: /\basap\b|\bas soon as possible\b/gi,
-    label: 'ASAP',
-    reason: 'ASAP: no date given; ask for a concrete deadline',
-  },
-  {
-    pattern: /\bsoon\b|\burgent\b|\bfast\b/gi,
-    label: 'soon / urgent',
-    reason: 'unquantified timeline; ask for an exact launch date and milestones',
-  },
-  {
-    pattern: /\bclean\b|\bsleek\b|\bnice\b|\bfresh\b|\bminimal(?:ist)?\b|\bprofessional\b/gi,
-    label: 'subjective aesthetic',
-    reason: 'subjective aesthetic term; request visual references or brand guidelines',
-  },
-  {
-    pattern: /\buser[- ]friendly\b|\bintuitive\b|\bseamless\b|\beasy to use\b/gi,
-    label: 'subjective UX',
-    reason: 'unmeasurable UX wording; clarify exact user flows and acceptance criteria',
-  },
-  {
-    pattern: /\betc\.?(?=\s|$|[),;])|\band more\b|\band stuff\b|\band so on\b|\bsimilar features\b/gi,
-    label: 'open-ended list',
-    reason: 'open-ended scope phrase; enumerate every included item to prevent scope creep',
-  },
-  {
-    pattern: /\bflexible\b|\bscalable\b|\brobust\b/gi,
-    label: 'unbounded requirement',
-    reason: 'unbounded technical adjective; define concrete capacity or change needs',
-  },
-  {
-    pattern: /\baffordable\b|\bcheap\b|\breasonable\b|\bbudget[- ]friendly\b/gi,
-    label: 'unquantified budget',
-    reason: 'no price range given; ask for an explicit budget figure',
-  },
-  {
-    pattern: /\bbasic\b|\bstandard\b|\btypical\b|\bseveral\b|\bvarious\b|\ba few\b/gi,
-    label: 'indefinite scope',
-    reason: 'indefinite quantity or baseline; confirm exact numbers and required items',
-  },
-];
-
 function spansOverlap(a: TextSpan | null, b: TextSpan | null): boolean {
   if (!a || !b) return false;
   return a.start < b.end && b.start < a.end;
+}
+
+export function runVagueTermSweep(
+  sourceText: string,
+  existingFlags: VagueTermFlag[] = [],
+): VagueTermFlag[] {
+  const results: VagueTermFlag[] = [...existingFlags];
+
+  for (const rule of FREELANCE_VAGUE_TERM_RULES) {
+    rule.pattern.lastIndex = 0;
+    let regexMatch: RegExpExecArray | null;
+    while ((regexMatch = rule.pattern.exec(sourceText)) !== null) {
+      const span: TextSpan = {
+        start: regexMatch.index,
+        end: regexMatch.index + regexMatch[0].length,
+      };
+      if (results.some((existing) => spansOverlap(existing.span, span))) {
+        continue;
+      }
+      const verbatim = sourceText.slice(span.start, span.end);
+      results.push({
+        id: `vague-sweep-${results.length + 1}`,
+        term: verbatim,
+        quote: verbatim,
+        reason: rule.reason,
+        suggestedQuestion: rule.suggestedQuestion,
+        span,
+        origin: 'tool',
+      });
+    }
+  }
+
+  results.sort((a, b) => (a.span?.start ?? 0) - (b.span?.start ?? 0));
+  return results;
 }
 
 const PRIORITY_ORDER: Record<QuestionPriority, number> = {
@@ -243,6 +224,29 @@ export function buildVerifiedAnalysis(
     }
   }
 
+  // 0. Verify contradictions first — both phrases MUST exist verbatim in the original text.
+  const verifiedContradictions: ContradictionItem[] = [];
+  for (const c of raw.contradictions ?? []) {
+    if (!c?.quoteA || !c?.quoteB) continue;
+    const spanA = findVerifiedQuoteSpan(sourceText, c.quoteA);
+    const spanB = findVerifiedQuoteSpan(sourceText, c.quoteB);
+    if (!spanA || !spanB) continue;
+    if (spansOverlap(spanA, spanB)) continue;
+
+    verifiedContradictions.push({
+      id: `contra-${verifiedContradictions.length + 1}`,
+      topic: c.topic?.trim() || 'Conflicting statements',
+      quoteA: sourceText.slice(spanA.start, spanA.end),
+      spanA,
+      quoteB: sourceText.slice(spanB.start, spanB.end),
+      spanB,
+      reason:
+        c.reason?.trim() ||
+        'Both statements appear in the request and conflict with each other; clarify which takes priority.',
+      origin: 'tool',
+    });
+  }
+
   const auditItems: AuditItem[] = [];
   const briefFieldsMap = new Map<BriefFieldKey, DraftBriefField>();
 
@@ -262,10 +266,21 @@ export function buildVerifiedAnalysis(
     if (match) {
       if (match.proposedStatus === 'confirmed') {
         if (span && verbatimQuote) {
-          finalStatus = 'confirmed';
-          finalOrigin = 'client';
-          summary = match.summary?.trim() || verbatimQuote;
-          reason = null;
+          // If this checklist item's quote overlaps a verified contradiction, force Unclear!
+          const contradictionHit = verifiedContradictions.find(
+            (c) => spansOverlap(c.spanA, span) || spansOverlap(c.spanB, span),
+          );
+          if (contradictionHit) {
+            finalStatus = 'unclear';
+            finalOrigin = 'client';
+            summary = match.summary?.trim() || verbatimQuote;
+            reason = `Conflicting statements in request: "${contradictionHit.quoteA}" vs. "${contradictionHit.quoteB}".`;
+          } else {
+            finalStatus = 'confirmed';
+            finalOrigin = 'client';
+            summary = match.summary?.trim() || verbatimQuote;
+            reason = null;
+          }
         } else {
           // Rule: A Confirmed item whose quote cannot be found is downgraded to Unclear
           // with the note "evidence not found".
@@ -283,7 +298,6 @@ export function buildVerifiedAnalysis(
           summary = match.summary?.trim() || verbatimQuote;
           reason = match.reason?.trim() || 'Mentioned in ambiguous terms; clarify before starting.';
         } else {
-          // Unclear checklist item with no verifiable phrase in text -> Missing
           finalStatus = 'missing';
           finalOrigin = 'tool';
           summary = 'Not mentioned in the pasted request.';
@@ -314,7 +328,6 @@ export function buildVerifiedAnalysis(
       resolutionText: null,
     });
 
-    // Brief field is populated ONLY when status is verified 'confirmed'.
     if (finalStatus === 'confirmed' && verbatimQuote) {
       briefFieldsMap.set(spec.briefFieldKey, {
         key: spec.briefFieldKey,
@@ -343,7 +356,6 @@ export function buildVerifiedAnalysis(
     const span = findVerifiedQuoteSpan(sourceText, item.quote);
     const verbatimQuote = span ? sourceText.slice(span.start, span.end) : null;
 
-    // Skip duplicate spans already covered with identical label
     const isDuplicate = auditItems.some(
       (existing) =>
         existing.label.toLowerCase() === item.label.trim().toLowerCase() &&
@@ -353,6 +365,9 @@ export function buildVerifiedAnalysis(
 
     if (item.proposedStatus === 'confirmed') {
       if (span && verbatimQuote) {
+        const contradictionHit = verifiedContradictions.find(
+          (c) => spansOverlap(c.spanA, span) || spansOverlap(c.spanB, span),
+        );
         auditItems.push({
           id: `ext-${idx + 1}`,
           checklistKey: null,
@@ -360,11 +375,13 @@ export function buildVerifiedAnalysis(
           category: item.category || 'feature',
           label: item.label.trim(),
           summary: item.summary?.trim() || verbatimQuote,
-          status: 'confirmed',
+          status: contradictionHit ? 'unclear' : 'confirmed',
           origin: 'client',
           quote: verbatimQuote,
           quoteSpan: span,
-          reason: null,
+          reason: contradictionHit
+            ? `Conflicting statements in request: "${contradictionHit.quoteA}" vs. "${contradictionHit.quoteB}".`
+            : null,
           verificationNote: null,
           resolutionText: null,
         });
@@ -404,49 +421,27 @@ export function buildVerifiedAnalysis(
     }
   });
 
-  // 3. Verify AI-flagged vague terms + run deterministic word-list sweep to catch any missed ones.
-  const verifiedVagueTerms: VagueTermFlag[] = [];
+  // 3. Verify AI-flagged vague terms + run ~50-term freelance vague-word sweep.
+  const aiVerifiedVague: VagueTermFlag[] = [];
   for (const vt of raw.vagueTerms ?? []) {
     if (!vt?.term?.trim()) continue;
     const span =
       findVerifiedQuoteSpan(sourceText, vt.quote) ?? findVerifiedQuoteSpan(sourceText, vt.term);
-    if (!span) continue; // Only flag phrases genuinely present in the pasted request
+    if (!span) continue;
     const verbatim = sourceText.slice(span.start, span.end);
-    if (verifiedVagueTerms.some((existing) => spansOverlap(existing.span, span))) continue;
-    verifiedVagueTerms.push({
-      id: `vague-ai-${verifiedVagueTerms.length + 1}`,
+    if (aiVerifiedVague.some((existing) => spansOverlap(existing.span, span))) continue;
+    aiVerifiedVague.push({
+      id: `vague-ai-${aiVerifiedVague.length + 1}`,
       term: vt.term.trim(),
       quote: verbatim,
       reason: vt.reason?.trim() || `${verbatim}: subjective or open-ended wording; clarify before quoting`,
+      suggestedQuestion: vt.suggestedQuestion?.trim(),
       span,
       origin: 'tool',
     });
   }
 
-  for (const spec of VAGUE_TERM_PATTERNS) {
-    spec.pattern.lastIndex = 0;
-    let regexMatch: RegExpExecArray | null;
-    while ((regexMatch = spec.pattern.exec(sourceText)) !== null) {
-      const span: TextSpan = {
-        start: regexMatch.index,
-        end: regexMatch.index + regexMatch[0].length,
-      };
-      if (verifiedVagueTerms.some((existing) => spansOverlap(existing.span, span))) {
-        continue;
-      }
-      const verbatim = sourceText.slice(span.start, span.end);
-      verifiedVagueTerms.push({
-        id: `vague-sweep-${verifiedVagueTerms.length + 1}`,
-        term: verbatim,
-        quote: verbatim,
-        reason: spec.reason.includes(':') ? spec.reason : `${verbatim}: ${spec.reason}`,
-        span,
-        origin: 'tool',
-      });
-    }
-  }
-
-  verifiedVagueTerms.sort((a, b) => (a.span?.start ?? 0) - (b.span?.start ?? 0));
+  const verifiedVagueTerms = runVagueTermSweep(sourceText, aiVerifiedVague);
 
   // 4. Build Confirmed-Only Deliverables Checklist strictly from verified quotes.
   const deliverablesChecklist: DeliverableChecklistItem[] = [];
@@ -455,7 +450,7 @@ export function buildVerifiedAnalysis(
   for (const deliv of raw.confirmedDeliverables ?? []) {
     if (!deliv?.text?.trim()) continue;
     const span = findVerifiedQuoteSpan(sourceText, deliv.quote);
-    if (!span) continue; // Strictly reject any deliverable without verifiable client text
+    if (!span) continue;
     const text = deliv.text.trim();
     const key = text.toLowerCase();
     if (seenDeliverables.has(key)) continue;
@@ -469,7 +464,6 @@ export function buildVerifiedAnalysis(
     });
   }
 
-  // Fallback: if no explicit confirmedDeliverables survived verification, seed from verified confirmed deliverable/feature audit items
   if (deliverablesChecklist.length === 0) {
     for (const item of auditItems) {
       if (
@@ -515,9 +509,10 @@ export function buildVerifiedAnalysis(
     });
   }
 
-  // If the model returned fewer than 3 questions while there are still Missing items, fill from checklist fallbacks
+  // Ensure missing high-weight checklist items are covered if fewer than 4 questions were returned
+  const weightedChecklist = [...checklist].sort((a, b) => b.priorityWeight - a.priorityWeight);
   if (clientQuestions.length < 4) {
-    for (const spec of checklist) {
+    for (const spec of weightedChecklist) {
       if (clientQuestions.length >= MAX_CLIENT_QUESTIONS) break;
       const corresponding = auditItems.find((a) => a.checklistKey === spec.key);
       if (corresponding && corresponding.status !== 'confirmed') {
@@ -544,13 +539,95 @@ export function buildVerifiedAnalysis(
 
   return {
     projectType,
-    projectTitle: raw.projectTitle?.trim() || `${projectType.charAt(0).toUpperCase() + projectType.slice(1)} Project Brief`,
+    projectTitle:
+      raw.projectTitle?.trim() ||
+      `${projectType.charAt(0).toUpperCase() + projectType.slice(1)} Project Brief`,
     originalRequest: sourceText,
     analyzedAt: new Date().toISOString(),
+    analysisMode: 'ai',
+    fallbackNotice: null,
     auditItems,
     vagueTerms: verifiedVagueTerms,
+    contradictions: verifiedContradictions,
     briefFields,
     deliverablesChecklist,
     clientQuestions: cappedQuestions,
+  };
+}
+
+/**
+ * Deterministic word-list + fixed scoping checklist fallback when the AI call
+ * fails or times out. Never invents Confirmed items — all checklist items remain
+ * honestly marked Missing (To be confirmed), while vague terms are still flagged
+ * verbatim and up to 7 prioritized questions are generated from the checklist.
+ */
+export function buildDeterministicFallbackAnalysis(
+  sourceText: string,
+  projectType: ProjectType,
+  failureReason: string,
+): BriefAnalysisResult {
+  const checklist = SCOPING_CHECKLISTS[projectType];
+  const vagueTerms = runVagueTermSweep(sourceText);
+
+  const auditItems: AuditItem[] = checklist.map((spec) => ({
+    id: `chk-${spec.key}`,
+    checklistKey: spec.key,
+    briefFieldKey: spec.briefFieldKey,
+    category: spec.category,
+    label: spec.label,
+    summary: 'Not automatically extracted while AI is unavailable — review original text or resolve manually.',
+    status: 'missing',
+    origin: 'tool',
+    quote: null,
+    quoteSpan: null,
+    reason: spec.missingReason,
+    verificationNote: 'word-list fallback mode',
+    resolutionText: null,
+  }));
+
+  const briefFields: DraftBriefField[] = checklist.map((spec) => ({
+    key: spec.briefFieldKey,
+    label: spec.briefLabel,
+    value: TBC_LITERAL,
+    isTbc: true,
+    origin: 'tool',
+    sourceQuote: null,
+  }));
+
+  const questions: ClientQuestion[] = [];
+  const seen = new Set<string>();
+
+  // Prioritize checklist questions by priorityWeight, up to 7
+  const weightedChecklist = [...checklist].sort((a, b) => b.priorityWeight - a.priorityWeight);
+  for (const spec of weightedChecklist) {
+    if (questions.length >= MAX_CLIENT_QUESTIONS) break;
+    const norm = spec.fallbackQuestion.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    questions.push({
+      id: `q-fallback-${spec.key}`,
+      question: spec.fallbackQuestion,
+      priority: spec.fallbackPriority,
+      reason: `Required scoping decision: ${spec.label}.`,
+      included: true,
+      origin: 'tool',
+    });
+  }
+
+  questions.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+
+  return {
+    projectType,
+    projectTitle: `${projectType.charAt(0).toUpperCase() + projectType.slice(1)} Draft Brief`,
+    originalRequest: sourceText,
+    analyzedAt: new Date().toISOString(),
+    analysisMode: 'fallback',
+    fallbackNotice: failureReason,
+    auditItems,
+    vagueTerms,
+    contradictions: [],
+    briefFields,
+    deliverablesChecklist: [],
+    clientQuestions: questions.slice(0, MAX_CLIENT_QUESTIONS),
   };
 }
