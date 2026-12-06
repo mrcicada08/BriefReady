@@ -1,0 +1,121 @@
+export type ProjectType = 'website' | 'app' | 'redesign' | 'other';
+
+export type RequirementStatus = 'confirmed' | 'unclear' | 'missing';
+
+export type RequirementCategory =
+  | 'deliverable'
+  | 'feature'
+  | 'constraint'
+  | 'date'
+  | 'responsibility'
+  | 'decision';
+
+export type OriginTag = 'client' | 'user' | 'tool';
+
+export type QuestionPriority = 'high' | 'medium' | 'low';
+
+export interface TextSpan {
+  start: number;
+  end: number;
+}
+
+export type BriefFieldKey =
+  | 'deliverableSummary'
+  | 'pagesOrScreens'
+  | 'confirmedFeatures'
+  | 'visualStyle'
+  | 'contentOwnership'
+  | 'timeline'
+  | 'budget'
+  | 'reviewRounds'
+  | 'constraints'
+  | 'definitionOfDone';
+
+export interface AuditItem {
+  id: string;
+  checklistKey: string | null;
+  briefFieldKey: BriefFieldKey | null;
+  category: RequirementCategory;
+  label: string;
+  summary: string;
+  status: RequirementStatus;
+  origin: OriginTag;
+  quote: string | null;
+  quoteSpan: TextSpan | null;
+  reason: string | null;
+  verificationNote: string | null;
+  resolutionText: string | null;
+}
+
+export interface VagueTermFlag {
+  id: string;
+  term: string;
+  quote: string;
+  reason: string;
+  span: TextSpan | null;
+  origin: 'tool';
+}
+
+export interface DraftBriefField {
+  key: BriefFieldKey;
+  label: string;
+  value: string;
+  isTbc: boolean;
+  origin: OriginTag;
+  sourceQuote: string | null;
+}
+
+export interface DeliverableChecklistItem {
+  id: string;
+  text: string;
+  checked: boolean;
+  origin: 'client' | 'user';
+  sourceQuote: string | null;
+}
+
+export interface ClientQuestion {
+  id: string;
+  question: string;
+  priority: QuestionPriority;
+  reason: string;
+  included: boolean;
+  origin: 'tool' | 'user';
+}
+
+export interface BriefAnalysisResult {
+  projectType: ProjectType;
+  projectTitle: string;
+  originalRequest: string;
+  analyzedAt: string;
+  auditItems: AuditItem[];
+  vagueTerms: VagueTermFlag[];
+  briefFields: DraftBriefField[];
+  deliverablesChecklist: DeliverableChecklistItem[];
+  clientQuestions: ClientQuestion[];
+}
+
+export const MAX_REQUEST_CHARS = 8000;
+export const MAX_CLIENT_QUESTIONS = 7;
+export const TBC_LITERAL = 'To be confirmed';
+
+export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
+  website: 'Website',
+  app: 'App',
+  redesign: 'Redesign',
+  other: 'Other',
+};
+
+export const ORIGIN_LABELS: Record<OriginTag, string> = {
+  client: 'Client text',
+  user: 'Added by you',
+  tool: 'Tool suggestion',
+};
+
+export const CATEGORY_LABELS: Record<RequirementCategory, string> = {
+  deliverable: 'Deliverable',
+  feature: 'Feature',
+  constraint: 'Constraint',
+  date: 'Date / Timeline',
+  responsibility: 'Responsibility',
+  decision: 'Decision',
+};
