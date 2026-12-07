@@ -188,7 +188,7 @@ export async function createApp({ withFrontend = true } = {}) {
     res.json({ ok: true, ai: isAnyModelConfigured() });
   });
 
-  // Open this in a browser to see exactly why AI analysis fails (counts toward the rate limit).
+  
   app.get('/api/health/model', async (req, res) => {
     const rate = checkRateLimit(req.ip || req.socket.remoteAddress || 'unknown');
     if (!rate.allowed) {
@@ -232,7 +232,7 @@ async function startServer() {
   });
 }
 
-// Start only when run directly (not when imported by tests).
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startServer().catch((err) => {
     console.error('Failed to start BriefReady server:', err);
