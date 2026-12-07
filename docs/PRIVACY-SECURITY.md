@@ -5,7 +5,7 @@
 | No server storage; text processed in memory | Done | `server.ts` has no database or file writes |
 | Logs hold only input length and error type | Done | JSON log lines: `inputLength`, `projectType`, `model` or `errorType` |
 | One line near the paste box says the text goes to an AI provider | Done | Request pane |
-| Paid API tier | **Team action** | Use a key from a billing-enabled Google Cloud project |
+| Paid API tier | **-** | Free-tier key used for the competition demo. Testers were asked to use samples or mask contact details. A paid key would be used for real users. |
 | Masking of emails, phones and links, restored in the browser | Done | `src/utils/pii.ts` (Indian + international phone formats), `src/utils/exporters.ts` |
 | Budgets not masked | Done | `tests/pii.test.ts` |
 | Clear & Reset deletes saved browser data | Done | `handleClearAndReset` in `src/App.tsx` |
