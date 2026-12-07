@@ -20,8 +20,7 @@ function getGeminiClient(): GoogleGenAI {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
-  // The header identifies apps built in Google AI Studio. It is harmless elsewhere and
-  // AI Studio-managed keys may depend on it, so it is kept.
+  
   return new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
 }
 
@@ -257,7 +256,7 @@ async function callModelOnce(
         responseMimeType: 'application/json',
         responseSchema: ANALYSIS_RESPONSE_SCHEMA,
         abortSignal: controller.signal,
-        // Optional: set GEMINI_THINKING_LEVEL=LOW (or MINIMAL) for faster replies on thinking models.
+        
         ...(thinkingLevel ? { thinkingConfig: { thinkingLevel: thinkingLevel as never } } : {}),
       },
     });
