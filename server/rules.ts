@@ -37,7 +37,7 @@ const MONTH =
   '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const NUM = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)';
 const MONEY =
-  '(?:₹|\\$|€|£|rs\\.?\\s?|inr\\s?|usd\\s?)\\s?\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k|lakh|lakhs)?\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:lakh|lakhs|rupees|dollars|usd|inr)\\b';
+  '(?:₹|\\$|€|£|rs\\.?\\s?|inr\\s?|usd\\s?)\\s?\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k|lakh|lakhs)?\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:lakh|lakhs|rupees|dollars|usd|inr|rs)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k)?\\s?(?:₹|\\$|€|£|/-)';
 
 const DEADLINE_RES = [
   new RegExp(
@@ -67,7 +67,7 @@ const DETECTORS: Record<ProjectType, Detectors> = {
       /\b(?:home|about(?: us)?|contact(?: us)?|services|pricing|gallery|faq)\s+(?:page|section)s?\b/i,
     ],
     key_features: [/\b(?:contact form|book(?:ing)? (?:a table|a demo|an appointment|online)|online ordering|payments?|payment gateway|login|sign[- ]?up|newsletter|cart|checkout|cms|blog|gallery|menu)\b/i],
-    content_owner: [/\b(?:we(?:'ll| will| can)?|i(?:'ll| will| can)?) (?:provide|send|supply|share) (?:all )?(?:the )?(?:content|copy|text|images|photos|logo|all the photos)\b|\b(?:content|copy|text|images|photos) (?:is|are|will be) (?:ready|provided|attached)\b|\bphotos of about \d+/i],
+    content_owner: [/\b(?:we|i|my \w+|our \w+|they|he|she)(?:'ll| will| can)? (?:provide|send|supply|share|give you) (?:you )?(?:all )?(?:the |our |my )?(?:content|copy|text|images|photos|pictures|logo)\b|\b(?:content|copy|text|images|photos) (?:is|are|will be) (?:ready|provided|attached)\b|\bphotos of about \d+/i],
     visual_style: [/\b(?:brand (?:guide|guidelines|colou?rs)|style guide|colou?rs? (?:are|should be)|use my brand colou?rs)\b[^.\n]{0,40}/i],
     tech_constraints: [/\b(?:wordpress|shopify|wix|webflow|squarespace|domain name|hosting|godaddy|hostinger|vercel|netlify)\b/i],
     definition_of_done: [/\b(?:sign[- ]?off|acceptance criteria|final approval|handover|hand over)\b/i],

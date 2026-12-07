@@ -20,7 +20,40 @@ function getGeminiClient(): GoogleGenAI {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
-  return new GoogleGenAI({ apiKey });
+  // The header identifies apps built in Google AI Studio. It is harmless elsewhere and
+  // AI Studio-managed keys may depend on it, so it is kept.
+  return new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
+}
+
+/** Error text that is safe to log or show: never contains the client's request. */
+export function safeErrorDetail(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  return raw.split('<<<CLIENT_REQUEST')[0].replace(/\s+/g, ' ').slice(0, 300);
+}
+
+/**
+ * Diagnostic used by GET /api/health/model: one plain call, then one structured call on
+ * a fixed sample sentence, so the team can see exactly which step fails and why.
+ */
+export async function testModelConnection(): Promise<{ ok: boolean; model: string; step: string; detail: string }> {
+  const model = getGeminiModel();
+  if (!process.env.GEMINI_API_KEY) {
+    return { ok: false, model, step: 'key', detail: 'GEMINI_API_KEY is not set on the server.' };
+  }
+  const ai = getGeminiClient();
+  try {
+    const plain = await ai.models.generateContent({ model, contents: 'Reply with the single word OK.' });
+    if (!plain.text) return { ok: false, model, step: 'plain call', detail: 'The model returned an empty reply.' };
+  } catch (err) {
+    return { ok: false, model, step: 'plain call', detail: safeErrorDetail(err) };
+  }
+  try {
+    const prompt = buildPrompt('Build a modern website quickly', 'website');
+    await callModelOnce(ai, prompt.systemInstruction, prompt.userPrompt);
+  } catch (err) {
+    return { ok: false, model, step: 'structured analysis call', detail: safeErrorDetail(err) };
+  }
+  return { ok: true, model, step: 'done', detail: 'Both test calls succeeded.' };
 }
 
 export const ANALYSIS_RESPONSE_SCHEMA = {
