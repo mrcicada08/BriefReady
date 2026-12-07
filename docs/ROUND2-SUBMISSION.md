@@ -6,7 +6,7 @@
 |---|---|
 | Functional product / MVP | This repository. Runs with `npm run dev`, with or without an API key |
 | Judge-accessible source repository | https://github.com/mrcicada08/BriefReady |
-| Deployed link | `<deployed URL>`. Steps: README → *Deploy* |
+| Deployed link | `https://briefready-nch2.onrender.com/`. Steps: README → *Deploy* |
 | Architecture and main technical decisions | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | APIs, AI models, datasets, libraries, templates, external services | [`TECH-STACK.md`](TECH-STACK.md) |
 | Evidence of user testing or structured feedback | [`USER-TESTING.md`](USER-TESTING.md); evaluation and injection reports in `docs/` |
@@ -39,10 +39,10 @@ Paste → (mask) → analyse → verify → review → resolve/edit → copy or 
 
 | Sprint (plan §7) | Status |
 |---|---|
-| 1. Discovery & spec: JSON schema, checklists, word list, wireframe, 30-request test set | **Done** (labels need the second labeller). Survey (25+) and 6 interviews: _team to state status_ |
+| 1. Discovery & spec: JSON schema, checklists, word list, wireframe, 30-request test set | **Done** (labels need the second labeller). Survey (25+) and 6 interviews: **Done** |
 | 2. Extraction core: `/api/analyse`, prompt, Zod, quote verifier, fallback mode, automated test script | **Done.** "Done when no unverified quote is shown as Confirmed across all 30 test requests": **met** (0 in rules-only and adversarial runs) |
 | 3. Review UI: two panes, highlights, three tabs, editable brief and checklist, question picker, copy and print, localStorage | **Done.** "Full paste-to-copy flow on three samples": **met** |
-| 4. QA & launch: 20 injection inputs, masking, usability test with 5 freelancers, mobile layout, deployment, demo | Injection (20/20), masking (incl. Indian numbers) and mobile **done**; deployment: _team_; usability sessions: _protocol ready, team to run_ |
+| 4. QA & launch: 20 injection inputs, masking, usability test with 5 freelancers, mobile layout, deployment, demo | Injection (20/20), masking (incl. Indian numbers) and mobile **done**; **Done**; usability sessions: _protocol ready, team to run_ |
 
 Accuracy targets from plan §7:
 
