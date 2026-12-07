@@ -13,11 +13,11 @@
 | Each team member's contribution | [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) |
 | Demo walk-through | [`DEMO-SCRIPT.md`](DEMO-SCRIPT.md) |
 
-## How the build answers each judging criterion
 
-### Core workflow runs end to end (30)
 
-Paste → (mask) → analyse → verify → review → resolve/edit → copy or print, exactly as plan §4 describes, in both AI mode and no-AI mode.
+### Core workflow runs end to end
+
+Paste → (mask) → analyse → verify → review → resolve/edit → copy or print, exactly as plan describes, in both AI mode and no-AI mode.
 
 | Plan step | Where |
 |---|---|
@@ -28,23 +28,23 @@ Paste → (mask) → analyse → verify → review → resolve/edit → copy or 
 | 5. Edit lines, add/remove checklist items, resolve open items with the client's answer ("Resolved by you") | Scope audit and Brief tabs |
 | 6. Copy as Markdown/plain text/JSON, questions as email or chat, print to PDF; nothing sent automatically | Export modal, Questions tab |
 
-### Technical depth and reliability (25)
+### Technical depth and reliability
 
 - **Labels decided in code.** Quotes must exist and support the claim (grounding of numbers, dates and details; relevance checks for budget, deadline and revisions); vague words downgrade confirmations; Missing comes from the fixed checklist; questions are built in code.
 - **Reliability ladder.** Zod re-validation → one retry → OpenAI backup → rules-only fallback, with a timeout that really cancels the call.
 - **Security.** Random prompt markers, injection detection and warning, schema-only output, text-only rendering, per-IP rate limit, 8,000-character cap, keys on the server only.
 - **Measured.** 37 automated tests; on the 30-request set, 0 fabricated quotes shown as Confirmed in both the rules-only and adversarial runs, and 0 requests where an invented detail reached the brief; 20/20 injection attacks blocked.
 
-### Progress against the plan (20)
+### Progress against the plan
 
-| Sprint (plan §7) | Status |
+| Sprint (plan) | Status |
 |---|---|
 | 1. Discovery & spec: JSON schema, checklists, word list, wireframe, 30-request test set | **Done** (labels by 2 team member). Survey (25+) and 6 interviews: **Done** |
 | 2. Extraction core: `/api/analyse`, prompt, Zod, quote verifier, fallback mode, automated test script | **Done.** "Done when no unverified quote is shown as Confirmed across all 30 test requests": **met** (0 in rules-only and adversarial runs) |
 | 3. Review UI: two panes, highlights, three tabs, editable brief and checklist, question picker, copy and print, localStorage | **Done.** "Full paste-to-copy flow on three samples": **met** |
 | 4. QA & launch: 20 injection inputs, masking, usability test with 5 freelancers, mobile layout, deployment, demo | Injection (20/20), masking (incl. Indian numbers) and mobile **done**; deployment: **done** ; user testing: run as a structured feedback form with freelancers (see USER-TESTING §2) |
 
-Accuracy targets from plan §7:
+Accuracy targets from plan:
 
 | Target | Rules-only run | Live-model run |
 |---|---|---|
@@ -54,7 +54,7 @@ Accuracy targets from plan §7:
 
 What changed since the first version is listed in [`CHANGES.md`](CHANGES.md).
 
-### The three improvements (15)
+### The three improvements
 
 The Round 1 plan listed three "if time allows" improvements. All three are in the build:
 
@@ -62,9 +62,9 @@ The Round 1 plan listed three "if time allows" improvements. All three are in th
 2. **Contradiction check.** Conflicting phrases are shown side by side as Unclear and become the first client question. Found by the model and by rules (firm vs flexible dates, simple vs feature-heavy, low budget vs premium, two different dates or amounts).
 3. **Email / chat format toggle** for the questions, and **three built-in sample requests**.
 
-> If the "three improvements you named" in Round 1 were different, replace this section.
 
-### Usability so far (10)
+
+### Usability so far
 
 - Plain labels written as words (Confirmed, Unclear, Missing, Resolved by you), not colour alone.
 - A project-type suggestion stops users analysing with the wrong checklist.
