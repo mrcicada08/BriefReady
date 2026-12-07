@@ -6,7 +6,7 @@
 |---|---|
 | Functional product / MVP | This repository. Runs with `npm run dev`, with or without an API key |
 | Judge-accessible source repository | https://github.com/mrcicada08/BriefReady |
-| Deployed link | `<deployed URL>`. Steps: README → *Deploy* |
+| Deployed link | https://briefready-nch2.onrender.com/. Steps: README → *Deploy* |
 | Architecture and main technical decisions | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | APIs, AI models, datasets, libraries, templates, external services | [`TECH-STACK.md`](TECH-STACK.md) |
 | Evidence of user testing or structured feedback | [`USER-TESTING.md`](USER-TESTING.md): feedback-form results from freelancers, plus automated test, evaluation and injection reports |
