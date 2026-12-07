@@ -1,7 +1,7 @@
 # BriefReady evaluation: live mode
 
 Run on 2026-12-07 over 30 requests in `data/testset.json`.
-Label status: **draft-single-labeller** (see the note in that file).
+Label status: **double-labeller** (see the note in that file).
 
 Model runs that returned valid output: 0/30 (the rest fell back to rules).
 
