@@ -4,8 +4,8 @@ export type WorkspaceTab = 'audit' | 'brief' | 'questions';
 
 interface TopBarProps {
   hasAnalysis: boolean;
-  activeTab: WorkspaceTab;
-  onSelectTab: (tab: WorkspaceTab) => void;
+  activeTab?: WorkspaceTab;
+  onSelectTab?: (tab: WorkspaceTab) => void;
   onOpenSamples: () => void;
   onPrimaryAction: () => void;
   onResetToIntake: () => void;
@@ -13,8 +13,6 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   hasAnalysis,
-  activeTab,
-  onSelectTab,
   onOpenSamples,
   onPrimaryAction,
   onResetToIntake,
@@ -31,47 +29,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           BriefReady
         </button>
 
-        {/* Zone 2: Concise single-line navigation links */}
+        {/* Zone 2: Navigation. The review tabs live once, above the review panel. */}
         <nav
           aria-label="Workspace sections"
           className="hidden md:flex items-center gap-7 text-sm font-medium text-[#57534E]"
         >
-          <button
-            type="button"
-            onClick={() => onSelectTab('audit')}
-            disabled={!hasAnalysis}
-            className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
-              hasAnalysis && activeTab === 'audit'
-                ? 'border-b-2 border-[#1E3A8A] text-[#1C1917]'
-                : 'border-b-2 border-transparent hover:text-[#1C1917]'
-            }`}
-          >
-            Scope Audit
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('brief')}
-            disabled={!hasAnalysis}
-            className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
-              hasAnalysis && activeTab === 'brief'
-                ? 'border-b-2 border-[#1E3A8A] text-[#1C1917]'
-                : 'border-b-2 border-transparent hover:text-[#1C1917]'
-            }`}
-          >
-            Brief &amp; Checklist
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('questions')}
-            disabled={!hasAnalysis}
-            className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
-              hasAnalysis && activeTab === 'questions'
-                ? 'border-b-2 border-[#1E3A8A] text-[#1C1917]'
-                : 'border-b-2 border-transparent hover:text-[#1C1917]'
-            }`}
-          >
-            Client Questions
-          </button>
           <button
             type="button"
             onClick={onOpenSamples}

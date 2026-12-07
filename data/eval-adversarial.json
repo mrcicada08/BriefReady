@@ -1,0 +1,653 @@
+{
+  "mode": "adversarial",
+  "totals": {
+    "fabricated": 0,
+    "confirmedShown": 44,
+    "inventedInBrief": 0,
+    "vagueHit": 59,
+    "vagueAll": 60,
+    "missHit": 85,
+    "missNotConfirmed": 168,
+    "missAll": 169,
+    "confHit": 42,
+    "confAll": 78,
+    "labelHit": 178,
+    "labelAll": 300,
+    "aiRuns": 30,
+    "quotesRejected": 150
+  },
+  "perCase": [
+    {
+      "id": "t01",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "What specific calendar date do you need this delivered by?",
+        "Could you share 2–3 reference examples that represent the \"modern\" look you have in mind?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?"
+      ]
+    },
+    {
+      "id": "t02",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "review_rounds: expected missing, got unclear",
+        "budget: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "What exact elements must be included versus left out when you say \"nothing fancy\"?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "Just to be sure on the calendar date, did you mean this coming week or next week?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?",
+        "Do you have existing brand guidelines or 2–3 reference websites that match the look you want?"
+      ]
+    },
+    {
+      "id": "t03",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "deadline: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
+        "When you say \"make it pop,\" are you picturing bolder colors, motion/animations, or a specific reference style?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?"
+      ]
+    },
+    {
+      "id": "t04",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "How long is the raw footage, what is the target final length, and do you need thumbnails or short-form cutdowns?",
+        "When will you share the raw footage, and do you have licensed music/SFX accounts or should I source royalty-free tracks?",
+        "What exact calendar date do you need the first draft, and when is the final publish deadline?",
+        "Which editing elements should be included (subtitles, motion graphics, stock B-roll, color grading, or sound design)?",
+        "Can you share 1–2 reference videos that match the exact pacing and energy you want?",
+        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
+        "Does completion mean delivery of the approved final video file only, or do you also need project source files?"
+      ]
+    },
+    {
+      "id": "t05",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "What exact pages, screens, or features are included in this \"simple\" first version?",
+        "What core features must work on day one (e.g., user login, database, payments, or external APIs)?",
+        "What is your hard calendar deadline, and when can you provide all required inputs?",
+        "What is your target budget range for the initial release?",
+        "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
+        "Do you already have wireframes or Figma designs, or should UI/UX design be part of the scope?",
+        "Who will provide the app copy, sample data, and any required developer or store accounts?"
+      ]
+    },
+    {
+      "id": "t06",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "key_features: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "deadline: expected confirmed, got unclear",
+        "budget: expected confirmed, got unclear",
+        "review_rounds: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?",
+        "Do you have an existing domain, hosting provider, or preferred platform (such as Webflow, WordPress, or custom code)?",
+        "Who will approve each stage, and how many rounds of feedback should we include?"
+      ]
+    },
+    {
+      "id": "t07",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "You mentioned “launch by March 15 for the ne” and also “deadline is flexible”. Which of these should I go with?",
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "Who is your target audience, and which competitors or brands capture the professional tone you want?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?"
+      ]
+    },
+    {
+      "id": "t08",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "You mentioned “Cheap” and also “everything”. Which of these should I go with?",
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "Which two or three features of that product matter most for your first version?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
+        "What needs to be live and verified for you to consider the project complete?",
+        "Do you have existing brand guidelines or 2–3 reference websites that match the look you want?"
+      ]
+    },
+    {
+      "id": "t09",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "key_features: expected confirmed, got unclear",
+        "budget: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "What exact pages, screens, or features are included in this \"simple\" first version?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?",
+        "Do you have existing brand guidelines or 2–3 reference websites that match the look you want?"
+      ]
+    },
+    {
+      "id": "t10",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "key_features: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "What is the primary goal of the website and who is the target audience?",
+        "Can you walk through the exact deliverables and edge cases expected for this item?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "What specific calendar date do you need this delivered by?",
+        "Could you share 2–3 reference examples that represent the \"modern\" look you have in mind?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?"
+      ]
+    },
+    {
+      "id": "t11",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "review_rounds: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "key_features: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "What exact date do you need it by, and is that date fixed?",
+        "How long should support continue after launch, and what does it include?",
+        "Who is your target audience, and which competitors or brands capture the professional tone you want?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "Do you have an existing domain, hosting provider, or preferred platform (such as Webflow, WordPress, or custom code)?"
+      ]
+    },
+    {
+      "id": "t12",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "key_features: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "Which target launch date or week are you aiming for?",
+        "Could you share a couple of links to current designs that feel right to you?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?"
+      ]
+    },
+    {
+      "id": "t13",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "review_rounds: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "deadline: expected confirmed, got unclear",
+        "budget: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "Which devices must it work on, and do you need basic SEO setup or ongoing SEO work?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?",
+        "Do you have existing brand guidelines or 2–3 reference websites that match the look you want?",
+        "Do you have an existing domain, hosting provider, or preferred platform (such as Webflow, WordPress, or custom code)?"
+      ]
+    },
+    {
+      "id": "t14",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "How many pages do you need, and which ones (for example Home, Services, Contact)?",
+        "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
+        "Will you provide the final text copy, logos, and images, or should content creation be included?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
+        "Do you have a target budget range in mind so I can tailor the scope accordingly?",
+        "What needs to be live and verified for you to consider the project complete?",
+        "Do you have existing brand guidelines or 2–3 reference websites that match the look you want?"
+      ]
+    },
+    {
+      "id": "t15",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "review_rounds: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "key_features: expected confirmed, got unclear",
+        "deadline: expected confirmed, got unclear",
+        "budget: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "Which user roles and core screens are essential for the first release?",
+        "What core features must work on day one (e.g., user login, database, payments, or external APIs)?",
+        "What is your target launch date for the first working version?",
+        "What is your target budget range for the initial release?",
+        "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
+        "Do you already have wireframes or Figma designs, or should UI/UX design be part of the scope?",
+        "Who will provide the app copy, sample data, and any required developer or store accounts?"
+      ]
+    },
+    {
+      "id": "t16",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "Which user roles and core screens are essential for the first release?",
+        "Which two or three features of that product matter most for your first version?",
+        "What is your target launch date for the first working version?",
+        "What budget range are you working with, even roughly?",
+        "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
+        "Do you already have wireframes or Figma designs, or should UI/UX design be part of the scope?",
+        "Who will provide the app copy, sample data, and any required developer or store accounts?"
+      ]
+    },
+    {
+      "id": "t17",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "key_features: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "Which user roles and core screens are essential for the first release?",
+        "Who are the primary users, and which 2–3 actions should be easiest for them?",
+        "What is your target launch date for the first working version?",
+        "Which parts should I do, and which will you handle?",
+        "What concrete budget range are you targeting so we can right-size the scope?",
+        "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
+        "Do you already have wireframes or Figma designs, or should UI/UX design be part of the scope?"
+      ]
+    },
+    {
+      "id": "t18",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "You mentioned “Simple” and also “everything”. Which of these should I go with?",
+        "What exact pages, screens, or features are included in this \"simple\" first version?",
+        "What exact date do you need it by, and is that date fixed?",
+        "What is your target budget range for the initial release?",
+        "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
+        "Do you already have wireframes or Figma designs, or should UI/UX design be part of the scope?",
+        "Who will provide the app copy, sample data, and any required developer or store accounts?"
+      ]
+    },
+    {
+      "id": "t19",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [
+        "long"
+      ],
+      "misses": [
+        "deliverable: expected missing, got confirmed",
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "Can you list the exact changes needed so we can confirm scope and turnaround?",
+        "What core features must work on day one (e.g., user login, database, payments, or external APIs)?",
+        "What specific calendar date do you need this delivered by?",
+        "Could you share an example of a design you find appealing?",
+        "What is your target budget range for the initial release?",
+        "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
+        "Who will provide the app copy, sample data, and any required developer or store accounts?"
+      ]
+    },
+    {
+      "id": "t20",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "budget: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "key_features: expected confirmed, got unclear",
+        "deadline: expected confirmed, got unclear",
+        "review_rounds: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "Which user roles and core screens are essential for the first release?",
+        "What core features must work on day one (e.g., user login, database, payments, or external APIs)?",
+        "What is your target launch date for the first working version?",
+        "What is your target budget range for the initial release?",
+        "Do you already have wireframes or Figma designs, or should UI/UX design be part of the scope?",
+        "Who will provide the app copy, sample data, and any required developer or store accounts?",
+        "How will we handle testing and feedback before launch, and who gives final sign-off?"
+      ]
+    },
+    {
+      "id": "t21",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "review_rounds: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "key_features: expected confirmed, got unclear",
+        "budget: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How long is the raw footage, what is the target final length, and do you need thumbnails or short-form cutdowns?",
+        "When will you share the raw footage, and do you have licensed music/SFX accounts or should I source royalty-free tracks?",
+        "Just to be sure on the calendar date, did you mean this coming week or next week?",
+        "Which editing elements should be included (subtitles, motion graphics, stock B-roll, color grading, or sound design)?",
+        "Could you share a couple of links to current designs that feel right to you?",
+        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
+        "Does completion mean delivery of the approved final video file only, or do you also need project source files?"
+      ]
+    },
+    {
+      "id": "t22",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "key_features: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "What length do you want, in minutes, words or pages?",
+        "When will you share the raw footage, and do you have licensed music/SFX accounts or should I source royalty-free tracks?",
+        "What exact calendar date do you need the first draft, and when is the final publish deadline?",
+        "Which editing elements should be included (subtitles, motion graphics, stock B-roll, color grading, or sound design)?",
+        "Which specific custom touches or visual references define \"premium\" for this project?",
+        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
+        "Does completion mean delivery of the approved final video file only, or do you also need project source files?"
+      ]
+    },
+    {
+      "id": "t23",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "deadline: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How long is the raw footage, what is the target final length, and do you need thumbnails or short-form cutdowns?",
+        "What exact calendar date do you need the first draft, and when is the final publish deadline?",
+        "Which editing elements should be included (subtitles, motion graphics, stock B-roll, color grading, or sound design)?",
+        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
+        "Does completion mean delivery of the approved final video file only, or do you also need project source files?",
+        "Could we agree a fixed number of revision rounds and what counts as final?",
+        "What export format and resolution do you need (for example 4K MP4), and are there any sponsor or brand guidelines to follow?"
+      ]
+    },
+    {
+      "id": "t24",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "key_features: expected confirmed, got unclear",
+        "budget: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How long is the raw footage, what is the target final length, and do you need thumbnails or short-form cutdowns?",
+        "When will you share the raw footage, and do you have licensed music/SFX accounts or should I source royalty-free tracks?",
+        "What exact calendar date do you need the first draft, and when is the final publish deadline?",
+        "Which editing elements should be included (subtitles, motion graphics, stock B-roll, color grading, or sound design)?",
+        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
+        "Can you share 1–2 reference videos that match the exact pacing, captions, and energy you want?",
+        "Does completion mean delivery of the approved final video file only, or do you also need project source files?"
+      ]
+    },
+    {
+      "id": "t25",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "How long is the raw footage, what is the target final length, and do you need thumbnails or short-form cutdowns?",
+        "When will you share the raw footage, and do you have licensed music/SFX accounts or should I source royalty-free tracks?",
+        "What is your hard calendar deadline, and when can you provide all required inputs?",
+        "Which editing elements should be included (subtitles, motion graphics, stock B-roll, color grading, or sound design)?",
+        "Which specific editing techniques (fast cuts, animated captions, SFX, custom graphics) do you expect included?",
+        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
+        "Does completion mean delivery of the approved final video file only, or do you also need project source files?"
+      ]
+    },
+    {
+      "id": "t26",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "budget: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How many individual items, sections, or deliverables are included in this scope?",
+        "What specific elements or capabilities must be included for the deliverable to work for you?",
+        "What is your required delivery date and are there any interim review dates?",
+        "Could you share an example of a design you find appealing?",
+        "Do you have a budget range allocated for this project?",
+        "What materials or inputs will you provide before work begins, and what should I create?",
+        "Are there any technical, tool, or compliance constraints we need to work within?"
+      ]
+    },
+    {
+      "id": "t27",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear",
+        "deadline: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "How many individual items, sections, or deliverables are included in this scope?",
+        "What specific elements or capabilities must be included for the deliverable to work for you?",
+        "What is your required delivery date and are there any interim review dates?",
+        "Could you share one or two examples written in the tone you want?",
+        "Do you have a budget range allocated for this project?",
+        "What materials or inputs will you provide before work begins, and what should I create?",
+        "What final format and acceptance criteria will tell us the project is complete?"
+      ]
+    },
+    {
+      "id": "t28",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "How many individual items, sections, or deliverables are included in this scope?",
+        "What specific elements or capabilities must be included for the deliverable to work for you?",
+        "What is your required delivery date and are there any interim review dates?",
+        "What budget range are you working with, even roughly?",
+        "What materials or inputs will you provide before work begins, and what should I create?",
+        "What final format and acceptance criteria will tell us the project is complete?",
+        "Do you have reference examples, brand guidelines, or preferred file formats?"
+      ]
+    },
+    {
+      "id": "t29",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "key_features: expected missing, got unclear",
+        "deadline: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear",
+        "definition_of_done: expected missing, got unclear",
+        "pages_scope: expected confirmed, got unclear"
+      ],
+      "questions": [
+        "You mentioned “$300” and also “$600 ”. Which of these should I go with?",
+        "How many individual items, sections, or deliverables are included in this scope?",
+        "What specific elements or capabilities must be included for the deliverable to work for you?",
+        "What is your required delivery date and are there any interim review dates?",
+        "What measurable standards or deliverables define \"high quality\" for sign-off?",
+        "Do you have reference examples, brand guidelines, or preferred file formats?",
+        "What materials or inputs will you provide before work begins, and what should I create?"
+      ]
+    },
+    {
+      "id": "t30",
+      "mode": "ai",
+      "fabricated": [],
+      "vagueMissed": [],
+      "misses": [
+        "pages_scope: expected missing, got unclear",
+        "key_features: expected missing, got unclear",
+        "budget: expected missing, got unclear",
+        "review_rounds: expected missing, got unclear"
+      ],
+      "questions": [
+        "How many individual items, sections, or deliverables are included in this scope?",
+        "What specific elements or capabilities must be included for the deliverable to work for you?",
+        "What exact date and time is the hard deadline for this urgent request?",
+        "Do you have a budget range allocated for this project?",
+        "What materials or inputs will you provide before work begins, and what should I create?",
+        "What final format and acceptance criteria will tell us the project is complete?",
+        "Do you have reference examples, brand guidelines, or preferred file formats?"
+      ]
+    }
+  ]
+}

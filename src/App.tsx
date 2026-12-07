@@ -295,7 +295,7 @@ export default function App() {
         if (item.id !== itemId) return item;
         return {
           ...item,
-          status: 'confirmed' as const,
+          status: 'resolved' as const,
           origin: 'user' as const,
           summary: answerText,
           resolutionText: answerText,
@@ -330,11 +330,19 @@ export default function App() {
           ]
         : prev.deliverablesChecklist;
 
+      // The client already answered this, so its question no longer needs sending.
+      const updatedQuestions = target.checklistKey
+        ? prev.clientQuestions.map((q) =>
+            q.checklistKey === target.checklistKey ? { ...q, included: false } : q,
+          )
+        : prev.clientQuestions;
+
       return {
         ...prev,
         auditItems: updatedAudit,
         briefFields: updatedFields,
         deliverablesChecklist: updatedChecklist,
+        clientQuestions: updatedQuestions,
       };
     });
     showToast('Saved resolution — marked as Added by you');
@@ -554,6 +562,7 @@ export default function App() {
         confirmed: analysis.auditItems.filter((i) => i.status === 'confirmed').length,
         unclear: analysis.auditItems.filter((i) => i.status === 'unclear').length,
         missing: analysis.auditItems.filter((i) => i.status === 'missing').length,
+        resolved: analysis.auditItems.filter((i) => i.status === 'resolved').length,
         selectedQuestions: analysis.clientQuestions.filter((q) => q.included).length,
       }
     : null;
@@ -655,9 +664,11 @@ export default function App() {
                 </span>
                 <span className="text-[#57534E]">
                   {' '}
-                  — {analysis.fallbackNotice || 'AI extraction was unavailable.'} Vague terms and
-                  the full Missing scoping checklist were still generated accurately so you can
-                  review, edit, and resolve items right away.
+                  — {analysis.fallbackNotice || 'AI extraction was unavailable.'} BriefReady used
+                  its word list and checklist rules instead. Vague words, amounts, dates and other
+                  plainly stated details are still found and quoted, but anything marked Missing
+                  was only not found by the rules, so glance at the request before sending
+                  questions.
                 </span>
               </div>
             </div>
@@ -670,6 +681,22 @@ export default function App() {
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry AI Extraction
             </button>
+          </div>
+        )}
+
+        {/* Plain-language notices from the server, e.g. a prompt-injection warning */}
+        {analysis?.notices && analysis.notices.length > 0 && (
+          <div className="mb-6 space-y-2">
+            {analysis.notices.map((n, i) => (
+              <div
+                key={i}
+                role="status"
+                className="flex items-start gap-2.5 border border-[#991B1B]/30 bg-[#FDECEB] px-5 py-3 text-xs text-[#1C1917]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#991B1B]" aria-hidden="true" />
+                <span>{n}</span>
+              </div>
+            ))}
           </div>
         )}
 
@@ -715,6 +742,7 @@ export default function App() {
               auditItems={analysis?.auditItems ?? []}
               vagueTerms={analysis?.vagueTerms ?? []}
               contradictions={analysis?.contradictions ?? []}
+              injectionSpans={analysis?.injectionSpans ?? []}
               activeHighlightSpan={activeHighlightSpan}
               onClickAnnotatedSpan={handleClickAnnotatedSpan}
               analyzedSourceText={analysis?.originalRequest ?? null}
@@ -802,6 +830,8 @@ export default function App() {
                       onHighlightSpan={handleHighlightSpan}
                       onResolveItem={handleResolveItem}
                       onUnresolveItem={handleUnresolveItem}
+                      analysisMode={analysis.analysisMode}
+                      verification={analysis.verification}
                     />
                   )}
 
@@ -959,7 +989,7 @@ export default function App() {
                             Missing
                           </td>
                           <td className="px-3.5 py-2.5 text-[#1C1917]">
-                            Pages, features, content owner, deadline, budget, review rounds,
+                            Pages, features, content owner, budget, review rounds, hosting,
                             definition of done
                           </td>
                           <td className="px-3.5 py-2.5 italic text-[#57534E]">

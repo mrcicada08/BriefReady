@@ -11,11 +11,12 @@ import {
 } from '../types/brief.ts';
 import { SAMPLE_REQUESTS, type SampleRequest } from '../data/samples.ts';
 import { detectPii } from '../utils/pii.ts';
+import { detectProjectType } from '../utils/projectType.ts';
 
 interface HighlightSegment {
   start: number;
   end: number;
-  kind: 'confirmed' | 'unclear' | 'plain';
+  kind: 'confirmed' | 'unclear' | 'injection' | 'plain';
   refId: string | null;
   label?: string;
 }
@@ -26,11 +27,12 @@ function buildAnnotatedSegments(
   vagueTerms: VagueTermFlag[],
   contradictions: ContradictionItem[],
   activeSpan: TextSpan | null,
+  injectionSpans: TextSpan[] = [],
 ): HighlightSegment[] {
   const candidates: Array<{
     start: number;
     end: number;
-    kind: 'confirmed' | 'unclear';
+    kind: 'confirmed' | 'unclear' | 'injection';
     refId: string;
     priority: number;
     label: string;
@@ -94,6 +96,17 @@ function buildAnnotatedSegments(
     }
   }
 
+  injectionSpans.forEach((span, i) => {
+    candidates.push({
+      start: Math.max(0, span.start),
+      end: Math.min(source.length, span.end),
+      kind: 'injection',
+      refId: `injection-${i}`,
+      priority: 200,
+      label: 'Reads like an instruction to an AI tool. Not treated as a requirement.',
+    });
+  });
+
   candidates.sort((a, b) => {
     if (b.priority !== a.priority) return b.priority - a.priority;
     return a.end - a.start - (b.end - b.start);
@@ -153,6 +166,7 @@ interface OriginalRequestPaneProps {
   auditItems: AuditItem[];
   vagueTerms: VagueTermFlag[];
   contradictions: ContradictionItem[];
+  injectionSpans?: TextSpan[];
   activeHighlightSpan: TextSpan | null;
   onClickAnnotatedSpan: (refId: string, span: TextSpan) => void;
   analyzedSourceText: string | null;
@@ -181,6 +195,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
   auditItems,
   vagueTerms,
   contradictions,
+  injectionSpans = [],
   activeHighlightSpan,
   onClickAnnotatedSpan,
   analyzedSourceText,
@@ -189,6 +204,8 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
   const activeMarkRef = useRef<HTMLButtonElement | null>(null);
 
   const pii = useMemo(() => detectPii(requestText), [requestText]);
+  const suggestedType = useMemo(() => detectProjectType(requestText), [requestText]);
+  const showTypeHint = suggestedType !== null && suggestedType !== projectType && (!hasAnalysis || isEditingRaw);
 
   const showAnnotated = hasAnalysis && !isEditingRaw && analyzedSourceText !== null;
 
@@ -200,8 +217,9 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
       vagueTerms,
       contradictions,
       activeHighlightSpan,
+      injectionSpans,
     );
-  }, [showAnnotated, analyzedSourceText, auditItems, vagueTerms, contradictions, activeHighlightSpan]);
+  }, [showAnnotated, analyzedSourceText, auditItems, vagueTerms, contradictions, activeHighlightSpan, injectionSpans]);
 
   useEffect(() => {
     if (activeHighlightSpan && activeMarkRef.current) {
@@ -287,6 +305,18 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
             })}
           </div>
         </div>
+        {showTypeHint && (
+          <p className="mt-2 text-xs text-[#57534E]">
+            This reads like a <span className="font-medium text-[#1C1917]">{PROJECT_TYPE_LABELS[suggestedType!]}</span> request.{' '}
+            <button
+              type="button"
+              onClick={() => onProjectTypeChange(suggestedType!)}
+              className="font-medium text-[#1E3A8A] hover:underline cursor-pointer"
+            >
+              Use the {PROJECT_TYPE_LABELS[suggestedType!]} checklist
+            </button>
+          </p>
+        )}
       </div>
 
       {/* Main body */}
@@ -298,6 +328,17 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                 const slice = analyzedSourceText!.slice(seg.start, seg.end);
                 if (seg.kind === 'plain') {
                   return <React.Fragment key={i}>{slice}</React.Fragment>;
+                }
+                if (seg.kind === 'injection') {
+                  return (
+                    <span
+                      key={`inj-${i}`}
+                      title={seg.label}
+                      className="text-[#991B1B] line-through decoration-[#991B1B]/70"
+                    >
+                      {slice}
+                    </span>
+                  );
                 }
 
                 const isActive =

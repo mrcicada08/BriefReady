@@ -1,6 +1,7 @@
 export type ProjectType = 'website' | 'app' | 'video' | 'other';
 
-export type RequirementStatus = 'confirmed' | 'unclear' | 'missing';
+/** 'resolved' = the user typed the client's answer; never counted as the client's own words. */
+export type RequirementStatus = 'confirmed' | 'unclear' | 'missing' | 'resolved';
 
 export type RequirementCategory =
   | 'deliverable'
@@ -45,6 +46,8 @@ export interface AuditItem {
   reason: string | null;
   verificationNote: string | null;
   resolutionText: string | null;
+  /** Who found the evidence: the language model, or a deterministic rule. */
+  evidenceSource?: 'model' | 'rule' | null;
 }
 
 export interface VagueTermFlag {
@@ -55,6 +58,8 @@ export interface VagueTermFlag {
   suggestedQuestion?: string;
   span: TextSpan | null;
   origin: 'tool';
+  /** Checklist keys this vague wording leaves unsettled. */
+  affects?: string[];
 }
 
 export interface ContradictionItem {
@@ -66,6 +71,7 @@ export interface ContradictionItem {
   spanB: TextSpan | null;
   reason: string;
   origin: 'tool';
+  checklistKey?: string | null;
 }
 
 export interface DraftBriefField {
@@ -92,6 +98,17 @@ export interface ClientQuestion {
   reason: string;
   included: boolean;
   origin: 'tool' | 'user';
+  /** The checklist item this question resolves (null for custom questions). */
+  checklistKey?: string | null;
+}
+
+export interface VerificationStats {
+  modelItems: number;
+  quotesRejected: number;
+  summariesRewritten: number;
+  downgraded: number;
+  wordListAdded: number;
+  ruleEvidence: number;
 }
 
 export interface BriefAnalysisResult {
@@ -107,6 +124,12 @@ export interface BriefAnalysisResult {
   briefFields: DraftBriefField[];
   deliverablesChecklist: DeliverableChecklistItem[];
   clientQuestions: ClientQuestion[];
+  /** Text that reads like instructions to an AI tool. Never treated as requirements. */
+  injectionSpans?: TextSpan[];
+  /** Plain-language notices for the user (e.g. an injection warning). */
+  notices?: string[];
+  modelName?: string | null;
+  verification?: VerificationStats;
 }
 
 export const MAX_REQUEST_CHARS = 8000;

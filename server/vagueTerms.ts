@@ -3,6 +3,8 @@ export interface VagueTermRule {
   label: string;
   reason: string;
   suggestedQuestion: string;
+  /** Checklist keys this vague wording leaves unsettled (filled from VAGUE_AFFECTS below). */
+  affects?: string[];
 }
 
 /**
@@ -84,13 +86,13 @@ export const FREELANCE_VAGUE_TERM_RULES: VagueTermRule[] = [
     suggestedQuestion: 'Could you link 1–2 examples of the eye-catching look or thumbnails you like?',
   },
   {
-    pattern: /\bhigh[- ]quality\b|\btop[- ]notch\b/gi,
+    pattern: /\bhigh[- ]quality\b|\btop[- ]notch\b|\bworld[- ]class\b|\bnext[- ]level\b/gi,
     label: 'high quality',
     reason: 'high quality: subjective standard without concrete acceptance criteria',
     suggestedQuestion: 'What measurable standards or deliverables define "high quality" for sign-off?',
   },
   {
-    pattern: /\bgood pacing\b|\bengaging\b/gi,
+    pattern: /\bgood pacing\b|\bengaging\b|\bcatchy\b/gi,
     label: 'engaging',
     reason: 'engaging: subjective editing/content goal; clarify style and reference videos',
     suggestedQuestion: 'Can you share 1–2 reference videos that match the exact pacing and energy you want?',
@@ -102,7 +104,7 @@ export const FREELANCE_VAGUE_TERM_RULES: VagueTermRule[] = [
     suggestedQuestion: 'Which specific editing techniques (fast cuts, animated captions, SFX, custom graphics) do you expect included?',
   },
   {
-    pattern: /\bsomething like\b|\bsimilar to\b/gi,
+    pattern: /\bsomething like\b|\bsimilar to\b|\bkind of\b|\bsort of\b/gi,
     label: 'something like',
     reason: 'approximate comparison; clarify which exact features to borrow versus omit',
     suggestedQuestion: 'Which exact elements from your reference should we include, and what can we skip?',
@@ -172,7 +174,7 @@ export const FREELANCE_VAGUE_TERM_RULES: VagueTermRule[] = [
     suggestedQuestion: 'Can you walk through the exact deliverables and edge cases expected for this item?',
   },
   {
-    pattern: /\bsmall tweak\b|\bquick fix\b/gi,
+    pattern: /\bsmall tweak\b|\bquick fix\b|\b(?:small|tiny|little|quick) (?:job|task|change|thing|edit)s?\b/gi,
     label: 'small tweak / quick fix',
     reason: 'subjective effort estimate from client; verify exact change scope before quoting',
     suggestedQuestion: 'Can you list the exact changes needed so we can confirm scope and turnaround?',
@@ -240,7 +242,7 @@ export const FREELANCE_VAGUE_TERM_RULES: VagueTermRule[] = [
     suggestedQuestion: 'What specific workflow needs to be simplified, and for which user role?',
   },
   {
-    pattern: /\bscalable\b|\brobust\b/gi,
+    pattern: /\bscalable\b|\brobust\b|\bsecure\b/gi,
     label: 'scalable / robust',
     reason: 'unbounded technical requirement; clarify expected user volume or growth horizon',
     suggestedQuestion: 'What user traffic, data volume, or future expansion do we need to plan for in v1?',
@@ -257,4 +259,159 @@ export const FREELANCE_VAGUE_TERM_RULES: VagueTermRule[] = [
     reason: 'no price range given; ask for an explicit budget figure',
     suggestedQuestion: 'What concrete budget range are you targeting so we can right-size the scope?',
   },
+
+  // Added in Round 2 after the first evaluation run and the Indian freelance context
+  {
+    pattern: /\btrendy\b|\btrending\b|\byouthful\b|\bvibrant\b|\bcool\b/gi,
+    label: 'trendy',
+    reason: 'trendy: no style reference; trends mean different things to each person',
+    suggestedQuestion: 'Could you share a couple of links to current designs that feel right to you?',
+  },
+  {
+    pattern: /\belegant\b|\bcinematic\b|\baesthetic\b|\bstylish\b/gi,
+    label: 'elegant / cinematic',
+    reason: 'subjective look with no reference examples',
+    suggestedQuestion: 'Can you share one or two examples that capture the look you mean?',
+  },
+  {
+    pattern: /\bcute\b|\bnicer\b|\battractive\b|\bbeautiful\b|\bamazing\b|\bawesome\b/gi,
+    label: 'attractive',
+    reason: 'taste-based adjective with no reference',
+    suggestedQuestion: 'Could you share an example of a design you find appealing?',
+  },
+  {
+    pattern: /\blike (?:the )?(?:amazon|uber|instagram|facebook|zomato|swiggy|whatsapp|flipkart)\b/gi,
+    label: 'like a big app',
+    reason: 'points to a large product without saying which parts are needed',
+    suggestedQuestion: 'Which two or three features of that product matter most for your first version?',
+  },
+  {
+    pattern: /\blike (?:the )?(?:apple|google|airbnb|stripe|nike|netflix|notion)\b/gi,
+    label: 'like a big brand',
+    reason: "refers to another brand's look without saying which parts",
+    suggestedQuestion: "Which parts of that brand's look or feel matter most to you?",
+  },
+  {
+    pattern: /\b(?:not too|too|very|fairly|quite) (?:long|short)\b/gi,
+    label: 'vague length',
+    reason: 'length not stated as a number',
+    suggestedQuestion: 'What length do you want, in minutes, words or pages?',
+  },
+  {
+    pattern: /\b(?:friendly|fun|casual|quirky|formal) (?:tone|vibe|feel)\b/gi,
+    label: 'tone',
+    reason: 'tone described in one word; examples remove guesswork',
+    suggestedQuestion: 'Could you share one or two examples written in the tone you want?',
+  },
+  {
+    pattern: /\beverything\b|\ball the features\b|\bfull[- ]featured\b|\bend[- ]to[- ]end\b/gi,
+    label: 'everything',
+    reason: 'open-ended scope; every feature has to be listed to be quoted',
+    suggestedQuestion: 'Which features must be in the first version, and which can come later?',
+  },
+  {
+    pattern: /\bbefore (?:diwali|holi|christmas|eid|pongal|onam|new year|the festive season|the holidays)\b|\bif possible\b|\bend of (?:the )?month\b|\b(?:this|next) week\b/gi,
+    label: 'loose date',
+    reason: 'not a fixed calendar date, or the date may move',
+    suggestedQuestion: 'What exact date do you need it by, and is that date fixed?',
+  },
+  {
+    pattern: /\b(?:small|tight|low|limited) budget\b|\bbudget is (?:small|low|tight|limited)\b|\bcan(?:'|no)?t pay much\b|\bnot much (?:money|budget)\b/gi,
+    label: 'small budget',
+    reason: 'budget mentioned without an amount',
+    suggestedQuestion: 'What budget range are you working with, even roughly?',
+  },
+  {
+    pattern: /\bexposure\b|\bportfolio piece\b|\bmore work later\b|\bfuture work\b/gi,
+    label: 'exposure',
+    reason: 'payment is not clear',
+    suggestedQuestion: 'Is this a paid project, and if so, at what rate?',
+  },
+  {
+    pattern: /\bunlimited (?:revisions|changes)\b|\buntil (?:i'?m|we'?re|we are|i am) (?:happy|satisfied)\b/gi,
+    label: 'unlimited revisions',
+    reason: 'no limit on changes, so the project has no clear end',
+    suggestedQuestion: 'Could we agree a fixed number of revision rounds and what counts as final?',
+  },
+  {
+    pattern: /\bhelp (?:me |us )?with\b|\btake care of\b/gi,
+    label: 'help with',
+    reason: 'who does which part is not clear',
+    suggestedQuestion: 'Which parts should I do, and which will you handle?',
+  },
+  {
+    pattern: /\bmaintain (?:it|the site|the app)\b|\bongoing support\b|\bafterwards\b/gi,
+    label: 'ongoing support',
+    reason: 'ongoing work with no defined length or scope',
+    suggestedQuestion: 'How long should support continue after launch, and what does it include?',
+  },
+  {
+    pattern: /\bresponsive\b|\bmobile[- ]friendly\b|\bseo[- ]friendly\b|\bSEO\b/gi,
+    label: 'responsive / SEO',
+    reason: 'can mean a quick setup or a lot of ongoing work',
+    suggestedQuestion: 'Which devices must it work on, and do you need basic SEO setup or ongoing SEO work?',
+  },
 ];
+
+/** Which checklist items each vague term leaves unsettled. Keys are the same for every project type. */
+const VAGUE_AFFECTS: Record<string, string[]> = {
+  modern: ['visual_style'],
+  'make it pop': ['visual_style'],
+  'nothing fancy': ['pages_scope', 'key_features'],
+  clean: ['visual_style'],
+  sleek: ['visual_style'],
+  nice: ['visual_style'],
+  fresh: ['visual_style'],
+  minimal: ['visual_style', 'pages_scope'],
+  professional: ['visual_style'],
+  polished: ['visual_style', 'definition_of_done'],
+  premium: ['visual_style', 'budget'],
+  'eye-catching': ['visual_style'],
+  'high quality': ['definition_of_done', 'visual_style'],
+  engaging: ['visual_style'],
+  'viral / creator style': ['visual_style'],
+  'something like': ['visual_style'],
+  quickly: ['deadline'],
+  ASAP: ['deadline'],
+  'ambiguous weekday': ['deadline'],
+  soon: ['deadline'],
+  urgent: ['deadline'],
+  fast: ['deadline'],
+  'no rush / whenever': ['deadline'],
+  flexible: ['deadline'],
+  simple: ['pages_scope', 'key_features'],
+  'just / minimizer': ['pages_scope'],
+  'small tweak / quick fix': ['pages_scope'],
+  basic: ['key_features'],
+  'standard / typical': ['key_features'],
+  'etc.': ['key_features'],
+  'and more / and stuff': ['key_features'],
+  'similar features': ['key_features'],
+  'indefinite quantity': ['pages_scope'],
+  'user-friendly': ['key_features'],
+  intuitive: ['key_features'],
+  'seamless / smooth': ['key_features'],
+  easy: ['key_features'],
+  'scalable / robust': ['tech_constraints'],
+  lightweight: ['tech_constraints'],
+  'unquantified budget': ['budget'],
+  trendy: ['visual_style'],
+  'elegant / cinematic': ['visual_style'],
+  attractive: ['visual_style'],
+  'like a big app': ['key_features'],
+  'like a big brand': ['visual_style'],
+  'vague length': ['pages_scope'],
+  tone: ['visual_style'],
+  everything: ['key_features', 'pages_scope'],
+  'loose date': ['deadline'],
+  'small budget': ['budget'],
+  exposure: ['budget'],
+  'unlimited revisions': ['review_rounds', 'definition_of_done'],
+  'help with': ['content_owner'],
+  'ongoing support': ['definition_of_done'],
+  'responsive / SEO': ['key_features', 'tech_constraints'],
+};
+
+for (const rule of FREELANCE_VAGUE_TERM_RULES) {
+  rule.affects = VAGUE_AFFECTS[rule.label] ?? [];
+}

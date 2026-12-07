@@ -8,6 +8,7 @@ import {
   type RequirementStatus,
   type TextSpan,
   type VagueTermFlag,
+  type VerificationStats,
 } from '../types/brief.ts';
 
 interface ScopeAuditTabProps {
@@ -18,6 +19,8 @@ interface ScopeAuditTabProps {
   onHighlightSpan: (span: TextSpan, refId: string) => void;
   onResolveItem: (itemId: string, answerText: string, addToChecklist: boolean) => void;
   onUnresolveItem: (itemId: string) => void;
+  analysisMode?: 'ai' | 'fallback';
+  verification?: VerificationStats;
 }
 
 type StatusFilter = 'all' | RequirementStatus;
@@ -26,7 +29,11 @@ const STATUS_DISPLAY: Record<RequirementStatus, { label: string; textClass: stri
   confirmed: { label: 'Confirmed', textClass: 'text-[#14532D]' },
   unclear: { label: 'Unclear', textClass: 'text-[#92400E]' },
   missing: { label: 'Missing', textClass: 'text-[#991B1B]' },
+  resolved: { label: 'Resolved by you', textClass: 'text-[#1E3A8A]' },
 };
+
+// Notes that explain what code changed are informational, not errors.
+const INFO_NOTES = new Set(['found by word-list rule', "summary replaced with the client's words"]);
 
 export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
   auditItems,
@@ -36,6 +43,8 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
   onHighlightSpan,
   onResolveItem,
   onUnresolveItem,
+  analysisMode = 'ai',
+  verification,
 }) => {
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -46,12 +55,14 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
     let confirmed = 0;
     let unclear = 0;
     let missing = 0;
+    let resolved = 0;
     for (const item of auditItems) {
       if (item.status === 'confirmed') confirmed++;
       else if (item.status === 'unclear') unclear++;
+      else if (item.status === 'resolved') resolved++;
       else missing++;
     }
-    return { confirmed, unclear, missing };
+    return { confirmed, unclear, missing, resolved };
   }, [auditItems]);
 
   const filteredItems = useMemo(() => {
@@ -87,6 +98,14 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
             ·
           </span>
           <span className="font-medium text-[#991B1B]">{counts.missing} Missing</span>
+          {counts.resolved > 0 && (
+            <>
+              <span className="mx-2 text-[#57534E]" aria-hidden="true">
+                ·
+              </span>
+              <span className="font-medium text-[#1E3A8A]">{counts.resolved} Resolved by you</span>
+            </>
+          )}
         </div>
 
         <div
@@ -100,6 +119,7 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
               ['confirmed', `Confirmed (${counts.confirmed})`],
               ['unclear', `Unclear (${counts.unclear})`],
               ['missing', `Missing (${counts.missing})`],
+              ...(counts.resolved > 0 ? [['resolved', `Resolved (${counts.resolved})`]] : []),
             ] as Array<[StatusFilter, string]>
           ).map(([key, label]) => (
             <button
@@ -215,7 +235,11 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                         <span className="text-[#57534E]" aria-hidden="true">
                           ·
                         </span>
-                        <span className="font-mono text-[11px] font-medium text-[#991B1B]">
+                        <span
+                          className={`font-mono text-[11px] font-medium ${
+                            INFO_NOTES.has(item.verificationNote) ? 'text-[#57534E]' : 'text-[#991B1B]'
+                          }`}
+                        >
                           {item.verificationNote}
                         </span>
                       </>
@@ -244,7 +268,7 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                           Revert
                         </button>
                       </>
-                    ) : item.status !== 'confirmed' ? (
+                    ) : item.status !== 'confirmed' && item.status !== 'resolved' ? (
                       <button
                         type="button"
                         onClick={() => (isResolving ? setResolvingId(null) : openResolve(item))}
@@ -384,6 +408,30 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
           </ul>
         )}
       </div>
+
+      {/* How the labels were checked */}
+      <section aria-label="How these labels were checked" className="border border-[#E5DFD3] bg-[#FBF9F5] px-4 py-3 text-xs leading-relaxed text-[#57534E]">
+        <h3 className="mb-1 font-semibold text-[#1C1917]">How these labels were checked</h3>
+        {analysisMode === 'ai' && verification ? (
+          <p>
+            The AI proposed {verification.modelItems} item{verification.modelItems === 1 ? '' : 's'}; server code then checked every quote
+            against your text.{' '}
+            {verification.quotesRejected > 0
+              ? `${verification.quotesRejected} quote${verification.quotesRejected === 1 ? ' was' : 's were'} not in the request and ${verification.quotesRejected === 1 ? 'was' : 'were'} not counted. `
+              : 'Every quote was found in the request. '}
+            {verification.summariesRewritten > 0 &&
+              `${verification.summariesRewritten} summar${verification.summariesRewritten === 1 ? 'y' : 'ies'} added details the client did not write, so the client's own words are shown instead. `}
+            {verification.downgraded > 0 && `${verification.downgraded} item${verification.downgraded === 1 ? ' was' : 's were'} moved from Confirmed to Unclear. `}
+            {verification.wordListAdded > 0 && `The word list added ${verification.wordListAdded} vague term${verification.wordListAdded === 1 ? '' : 's'} the AI missed. `}
+            Missing items come from the fixed checklist, not from the AI.
+          </p>
+        ) : (
+          <p>
+            Word list and checklist rules only (no AI). Every highlighted phrase is matched directly in your text. Items marked Missing were not
+            found by the rules, so glance at the request before sending questions.
+          </p>
+        )}
+      </section>
     </div>
   );
 };

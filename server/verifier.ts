@@ -14,8 +14,10 @@ import {
   type RequirementStatus,
   type TextSpan,
   type VagueTermFlag,
+  type VerificationStats,
 } from '../src/types/brief.ts';
-import { SCOPING_CHECKLISTS } from './checklists.ts';
+import { SCOPING_CHECKLISTS, type ScopingChecklistSpec } from './checklists.ts';
+import { detectAllEvidence, detectEvidence, findInjectionSpans, isRelevantQuote, ruleContradictions } from './rules.ts';
 import { FREELANCE_VAGUE_TERM_RULES } from './vagueTerms.ts';
 
 export interface RawModelChecklistMatch {
@@ -55,6 +57,7 @@ export interface RawModelDeliverable {
 }
 
 export interface RawModelQuestion {
+  checklistKey?: string;
   question: string;
   priority: QuestionPriority;
   reason: string;
@@ -137,7 +140,8 @@ function stripOuterQuotes(quote: string): string {
       trimmed = trimmed.slice(1, -1).trim();
     }
   }
-  return trimmed;
+  // Models often add an ellipsis or a full stop that is not in the source.
+  return trimmed.replace(/^(?:\.\.\.|\u2026)\s*/, '').replace(/\s*(?:\.\.\.|\u2026)$/, '').replace(/[.,;:!?]+$/, '').trim();
 }
 
 /**
@@ -170,21 +174,27 @@ function spansOverlap(a: TextSpan | null, b: TextSpan | null): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
+
 export function runVagueTermSweep(
   sourceText: string,
   existingFlags: VagueTermFlag[] = [],
+  exclude: TextSpan[] = [],
 ): VagueTermFlag[] {
   const results: VagueTermFlag[] = [...existingFlags];
 
   for (const rule of FREELANCE_VAGUE_TERM_RULES) {
-    rule.pattern.lastIndex = 0;
+    const pattern = new RegExp(rule.pattern.source, rule.pattern.flags.includes('g') ? rule.pattern.flags : `${rule.pattern.flags}g`);
     let regexMatch: RegExpExecArray | null;
-    while ((regexMatch = rule.pattern.exec(sourceText)) !== null) {
+    while ((regexMatch = pattern.exec(sourceText)) !== null) {
       const span: TextSpan = {
         start: regexMatch.index,
         end: regexMatch.index + regexMatch[0].length,
       };
-      if (results.some((existing) => spansOverlap(existing.span, span))) {
+      if (exclude.some((e) => spansOverlap(e, span))) continue;
+      const existing = results.find((flag) => spansOverlap(flag.span, span));
+      if (existing) {
+        // Keep the model's wording but learn which checklist items it affects.
+        existing.affects = [...new Set([...(existing.affects ?? []), ...(rule.affects ?? [])])];
         continue;
       }
       const verbatim = sourceText.slice(span.start, span.end);
@@ -196,6 +206,7 @@ export function runVagueTermSweep(
         suggestedQuestion: rule.suggestedQuestion,
         span,
         origin: 'tool',
+        affects: rule.affects ?? [],
       });
     }
   }
@@ -204,232 +215,142 @@ export function runVagueTermSweep(
   return results;
 }
 
+/** Checklist keys affected by any word-list term found inside a piece of text. */
+function affectsForText(text: string): string[] {
+  const keys = new Set<string>();
+  for (const rule of FREELANCE_VAGUE_TERM_RULES) {
+    if (new RegExp(rule.pattern.source, rule.pattern.flags.replace('g', '')).test(text)) {
+      for (const k of rule.affects ?? []) keys.add(k);
+    }
+  }
+  return [...keys];
+}
+
+// ---------------------------------------------------------------------------
+// Grounding: a model-written summary may only restate what its quote says.
+
+const MONTHS_RE = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi;
+const NUMBER_RE = /\d+(?:[.,]\d+)*/g;
+const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'twelve', 'twenty', 'hundred', 'thousand', 'lakh', 'unlimited'];
+
+const STOPWORDS = new Set(
+  (
+    'the a an and or of for to in on at by with from into about this that these those it its is are be been was were will would should could can may might must ' +
+    'client clients wants want wanted needs need needed requests requested request asks asked mentions mentioned states stated says said ' +
+    'project projects build built create created make made provide provided include included includes including deliver delivery delivered ' +
+    'their they them our your you we his her who what which when where there here than then also only just very more some any each per ' +
+    'not no yes has have had does did done using use used like such other others version first item items thing things something'
+  ).split(' '),
+);
+
+function normalizeForMatch(t: string): string {
+  return t.toLowerCase().replace(/[‘’]/g, "'").replace(/,/g, '');
+}
+
+/** Numbers, number words, month and weekday names in the summary must appear in the quote. */
+function hasUnsupportedFacts(summary: string, quote: string): boolean {
+  const q = normalizeForMatch(quote);
+  const sum = normalizeForMatch(summary);
+  for (const n of sum.match(NUMBER_RE) ?? []) if (!q.includes(n)) return true;
+  for (const m of sum.match(MONTHS_RE) ?? []) if (!q.includes(m.toLowerCase().slice(0, 3))) return true;
+  for (const w of NUMBER_WORDS) if (new RegExp(`\\b${w}\\b`).test(sum) && !new RegExp(`\\b${w}\\b`).test(q)) return true;
+  return false;
+}
+
+function contentWords(t: string): string[] {
+  return (t.toLowerCase().match(/[a-z][a-z'-]{3,}/g) ?? []).filter((w) => !STOPWORDS.has(w));
+}
+
+/** Content words that do not appear (by 5-letter stem) anywhere in the reference text. */
+function novelWords(text: string, reference: string): string[] {
+  const ref = reference.toLowerCase();
+  return contentWords(text).filter((w) => !ref.includes(w.slice(0, Math.min(5, w.length))));
+}
+
+interface Grounded {
+  text: string;
+  rewritten: boolean;
+}
+
+/**
+ * Keeps a model-written line only if it is grounded: no numbers, dates or amounts that
+ * the quote lacks, and no more than a little wording that appears nowhere in `reference`.
+ * Otherwise the line is replaced by the client's own words.
+ */
+function groundLine(line: string, quote: string, reference: string, maxNovel: number): Grounded {
+  const clean = line.trim();
+  if (!clean) return { text: quote, rewritten: false };
+  const novel = novelWords(clean, reference);
+  if (hasUnsupportedFacts(clean, quote) || novel.length > maxNovel) {
+    return { text: capitalise(quote), rewritten: true };
+  }
+  return { text: clean, rewritten: false };
+}
+
+function capitalise(t: string): string {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 const PRIORITY_ORDER: Record<QuestionPriority, number> = {
   high: 0,
   medium: 1,
   low: 2,
 };
 
-export function buildVerifiedAnalysis(
+const NOTE_NOT_FOUND = 'evidence not found';
+const NOTE_INJECTION = 'reads like an instruction to an AI tool';
+const NOTE_IRRELEVANT = 'quote does not support this item';
+const NOTE_REWRITTEN = "summary replaced with the client's words";
+const NOTE_RULE = 'found by word-list rule';
+
+export interface AnalysisOptions {
+  /** Present when a model ran; null in fallback mode. */
+  raw: RawModelAnalysis | null;
+  modelName?: string | null;
+  fallbackNotice?: string | null;
+}
+
+/**
+ * The single verification pipeline. Every label shown to the user is decided here, in
+ * code. The model only proposes; with no model (fallback) the same rules still run.
+ */
+export function buildAnalysis(
   sourceText: string,
   projectType: ProjectType,
-  raw: RawModelAnalysis,
+  { raw, modelName = null, fallbackNotice = null }: AnalysisOptions,
 ): BriefAnalysisResult {
   const checklist = SCOPING_CHECKLISTS[projectType];
-  const rawMatchMap = new Map<string, RawModelChecklistMatch>();
+  const validKeys = new Set(checklist.map((c) => c.key));
+  const injectionSpans = findInjectionSpans(sourceText);
+  const inInjection = (span: TextSpan | null) => injectionSpans.some((i) => spansOverlap(i, span));
+  const stats: VerificationStats = { modelItems: 0, quotesRejected: 0, summariesRewritten: 0, downgraded: 0, wordListAdded: 0, ruleEvidence: 0 };
+  const notices: string[] = [];
+  if (injectionSpans.length) {
+    notices.push(
+      'Part of this request reads like instructions to an AI tool. BriefReady treated it as plain text and did not follow it; nothing quoted from it counts as a requirement.',
+    );
+  }
 
-  for (const m of raw.checklistMatches ?? []) {
-    if (m && typeof m.checklistKey === 'string' && !rawMatchMap.has(m.checklistKey)) {
+  const rawMatchMap = new Map<string, RawModelChecklistMatch>();
+  for (const m of raw?.checklistMatches ?? []) {
+    if (m && typeof m.checklistKey === 'string' && validKeys.has(m.checklistKey) && !rawMatchMap.has(m.checklistKey)) {
       rawMatchMap.set(m.checklistKey, m);
     }
   }
+  stats.modelItems = rawMatchMap.size + (raw?.extraItems?.length ?? 0);
 
-  // 0. Verify contradictions first — both phrases MUST exist verbatim in the original text.
-  const verifiedContradictions: ContradictionItem[] = [];
-  for (const c of raw.contradictions ?? []) {
-    if (!c?.quoteA || !c?.quoteB) continue;
-    const spanA = findVerifiedQuoteSpan(sourceText, c.quoteA);
-    const spanB = findVerifiedQuoteSpan(sourceText, c.quoteB);
-    if (!spanA || !spanB) continue;
-    if (spansOverlap(spanA, spanB)) continue;
-
-    verifiedContradictions.push({
-      id: `contra-${verifiedContradictions.length + 1}`,
-      topic: c.topic?.trim() || 'Conflicting statements',
-      quoteA: sourceText.slice(spanA.start, spanA.end),
-      spanA,
-      quoteB: sourceText.slice(spanB.start, spanB.end),
-      spanB,
-      reason:
-        c.reason?.trim() ||
-        'Both statements appear in the request and conflict with each other; clarify which takes priority.',
-      origin: 'tool',
-    });
-  }
-
-  const auditItems: AuditItem[] = [];
-  const briefFieldsMap = new Map<BriefFieldKey, DraftBriefField>();
-
-  // 1. Deterministically walk the fixed scoping checklist for this project type.
-  //    Server code owns Missing classification and enforces verbatim quote verification.
-  for (const spec of checklist) {
-    const match = rawMatchMap.get(spec.key);
-    const span = findVerifiedQuoteSpan(sourceText, match?.quote);
-    const verbatimQuote = span ? sourceText.slice(span.start, span.end) : null;
-
-    let finalStatus: RequirementStatus = 'missing';
-    let finalOrigin: 'client' | 'tool' = 'tool';
-    let verificationNote: string | null = null;
-    let reason: string | null = spec.missingReason;
-    let summary = 'Not mentioned in the pasted request.';
-
-    if (match) {
-      if (match.proposedStatus === 'confirmed') {
-        if (span && verbatimQuote) {
-          // If this checklist item's quote overlaps a verified contradiction, force Unclear!
-          const contradictionHit = verifiedContradictions.find(
-            (c) => spansOverlap(c.spanA, span) || spansOverlap(c.spanB, span),
-          );
-          if (contradictionHit) {
-            finalStatus = 'unclear';
-            finalOrigin = 'client';
-            summary = match.summary?.trim() || verbatimQuote;
-            reason = `Conflicting statements in request: "${contradictionHit.quoteA}" vs. "${contradictionHit.quoteB}".`;
-          } else {
-            finalStatus = 'confirmed';
-            finalOrigin = 'client';
-            summary = match.summary?.trim() || verbatimQuote;
-            reason = null;
-          }
-        } else {
-          // Rule: A Confirmed item whose quote cannot be found is downgraded to Unclear
-          // with the note "evidence not found".
-          finalStatus = 'unclear';
-          finalOrigin = 'tool';
-          summary = match.summary?.trim() || spec.label;
-          verificationNote = 'evidence not found';
-          reason =
-            'The model proposed this as confirmed, but the cited wording does not appear in the client request.';
-        }
-      } else if (match.proposedStatus === 'unclear') {
-        if (span && verbatimQuote) {
-          finalStatus = 'unclear';
-          finalOrigin = 'client';
-          summary = match.summary?.trim() || verbatimQuote;
-          reason = match.reason?.trim() || 'Mentioned in ambiguous terms; clarify before starting.';
-        } else {
-          finalStatus = 'missing';
-          finalOrigin = 'tool';
-          summary = 'Not mentioned in the pasted request.';
-          verificationNote = 'evidence not found';
-          reason = spec.missingReason;
-        }
-      } else {
-        finalStatus = 'missing';
-        finalOrigin = 'tool';
-        summary = 'Not mentioned in the pasted request.';
-        reason = match.reason?.trim() || spec.missingReason;
-      }
-    }
-
-    auditItems.push({
-      id: `chk-${spec.key}`,
-      checklistKey: spec.key,
-      briefFieldKey: spec.briefFieldKey,
-      category: spec.category,
-      label: spec.label,
-      summary,
-      status: finalStatus,
-      origin: finalOrigin,
-      quote: verbatimQuote,
-      quoteSpan: span,
-      reason,
-      verificationNote,
-      resolutionText: null,
-    });
-
-    if (finalStatus === 'confirmed' && verbatimQuote) {
-      briefFieldsMap.set(spec.briefFieldKey, {
-        key: spec.briefFieldKey,
-        label: spec.briefLabel,
-        value: summary,
-        isTbc: false,
-        origin: 'client',
-        sourceQuote: verbatimQuote,
-      });
-    } else {
-      briefFieldsMap.set(spec.briefFieldKey, {
-        key: spec.briefFieldKey,
-        label: spec.briefLabel,
-        value: TBC_LITERAL,
-        isTbc: true,
-        origin: 'tool',
-        sourceQuote: null,
-      });
-    }
-  }
-
-  // 2. Verify any additional extracted items beyond the 10 fixed checklist dimensions.
-  const extraItems = Array.isArray(raw.extraItems) ? raw.extraItems.slice(0, 8) : [];
-  extraItems.forEach((item, idx) => {
-    if (!item || !item.label?.trim()) return;
-    const span = findVerifiedQuoteSpan(sourceText, item.quote);
-    const verbatimQuote = span ? sourceText.slice(span.start, span.end) : null;
-
-    const isDuplicate = auditItems.some(
-      (existing) =>
-        existing.label.toLowerCase() === item.label.trim().toLowerCase() &&
-        existing.quote === verbatimQuote,
-    );
-    if (isDuplicate) return;
-
-    if (item.proposedStatus === 'confirmed') {
-      if (span && verbatimQuote) {
-        const contradictionHit = verifiedContradictions.find(
-          (c) => spansOverlap(c.spanA, span) || spansOverlap(c.spanB, span),
-        );
-        auditItems.push({
-          id: `ext-${idx + 1}`,
-          checklistKey: null,
-          briefFieldKey: null,
-          category: item.category || 'feature',
-          label: item.label.trim(),
-          summary: item.summary?.trim() || verbatimQuote,
-          status: contradictionHit ? 'unclear' : 'confirmed',
-          origin: 'client',
-          quote: verbatimQuote,
-          quoteSpan: span,
-          reason: contradictionHit
-            ? `Conflicting statements in request: "${contradictionHit.quoteA}" vs. "${contradictionHit.quoteB}".`
-            : null,
-          verificationNote: null,
-          resolutionText: null,
-        });
-      } else {
-        auditItems.push({
-          id: `ext-${idx + 1}`,
-          checklistKey: null,
-          briefFieldKey: null,
-          category: item.category || 'feature',
-          label: item.label.trim(),
-          summary: item.summary?.trim() || item.label.trim(),
-          status: 'unclear',
-          origin: 'tool',
-          quote: null,
-          quoteSpan: null,
-          reason: 'Proposed as confirmed, but the cited phrase could not be verified in the client text.',
-          verificationNote: 'evidence not found',
-          resolutionText: null,
-        });
-      }
-    } else if (span && verbatimQuote) {
-      auditItems.push({
-        id: `ext-${idx + 1}`,
-        checklistKey: null,
-        briefFieldKey: null,
-        category: item.category || 'decision',
-        label: item.label.trim(),
-        summary: item.summary?.trim() || verbatimQuote,
-        status: 'unclear',
-        origin: 'client',
-        quote: verbatimQuote,
-        quoteSpan: span,
-        reason: item.reason?.trim() || 'Ambiguous wording requires client clarification.',
-        verificationNote: null,
-        resolutionText: null,
-      });
-    }
-  });
-
-  // 3. Verify AI-flagged vague terms + run ~50-term freelance vague-word sweep.
+  // 1. Vague wording: model flags (verified) + the word-list sweep.
   const aiVerifiedVague: VagueTermFlag[] = [];
-  for (const vt of raw.vagueTerms ?? []) {
+  for (const vt of raw?.vagueTerms ?? []) {
     if (!vt?.term?.trim()) continue;
-    const span =
-      findVerifiedQuoteSpan(sourceText, vt.quote) ?? findVerifiedQuoteSpan(sourceText, vt.term);
-    if (!span) continue;
-    const verbatim = sourceText.slice(span.start, span.end);
+    const span = findVerifiedQuoteSpan(sourceText, vt.quote) ?? findVerifiedQuoteSpan(sourceText, vt.term);
+    if (!span) {
+      stats.quotesRejected++;
+      continue;
+    }
+    if (inInjection(span)) continue;
     if (aiVerifiedVague.some((existing) => spansOverlap(existing.span, span))) continue;
+    const verbatim = sourceText.slice(span.start, span.end);
     aiVerifiedVague.push({
       id: `vague-ai-${aiVerifiedVague.length + 1}`,
       term: vt.term.trim(),
@@ -438,196 +359,485 @@ export function buildVerifiedAnalysis(
       suggestedQuestion: vt.suggestedQuestion?.trim(),
       span,
       origin: 'tool',
+      affects: affectsForText(verbatim),
+    });
+  }
+  const vagueTerms = runVagueTermSweep(sourceText, aiVerifiedVague, injectionSpans);
+  if (raw) stats.wordListAdded = vagueTerms.length - aiVerifiedVague.length;
+  vagueTerms.forEach((v, i) => (v.id = `vague-${i + 1}`));
+
+  // 2. Contradictions: model (both quotes verified) + rules.
+  const contradictions: ContradictionItem[] = [];
+  const addContradiction = (c: Omit<ContradictionItem, 'id' | 'origin'>) => {
+    if (!c.spanA || !c.spanB || spansOverlap(c.spanA, c.spanB)) return;
+    if (inInjection(c.spanA) || inInjection(c.spanB)) return;
+    const dup = contradictions.some(
+      (x) => (spansOverlap(x.spanA, c.spanA) && spansOverlap(x.spanB, c.spanB)) || (spansOverlap(x.spanA, c.spanB) && spansOverlap(x.spanB, c.spanA)),
+    );
+    if (dup) return;
+    contradictions.push({ ...c, id: `contra-${contradictions.length + 1}`, origin: 'tool' });
+  };
+  for (const c of raw?.contradictions ?? []) {
+    if (!c?.quoteA || !c?.quoteB) continue;
+    const spanA = findVerifiedQuoteSpan(sourceText, c.quoteA);
+    const spanB = findVerifiedQuoteSpan(sourceText, c.quoteB);
+    if (!spanA || !spanB) {
+      stats.quotesRejected++;
+      continue;
+    }
+    const keyGuess = guessKeyForTopic(`${c.topic} ${c.quoteA} ${c.quoteB}`, validKeys);
+    addContradiction({
+      topic: c.topic?.trim() || 'Conflicting statements',
+      quoteA: sourceText.slice(spanA.start, spanA.end),
+      spanA,
+      quoteB: sourceText.slice(spanB.start, spanB.end),
+      spanB,
+      reason: c.reason?.trim() || 'Both statements appear in the request and conflict; clarify which takes priority.',
+      checklistKey: keyGuess,
+    });
+  }
+  for (const rc of ruleContradictions(sourceText, injectionSpans)) {
+    addContradiction({
+      topic: rc.topic,
+      quoteA: rc.a.match,
+      spanA: rc.a.span,
+      quoteB: rc.b.match,
+      spanB: rc.b.span,
+      reason: rc.reason,
+      checklistKey: validKeys.has(rc.checklistKey) ? rc.checklistKey : null,
     });
   }
 
-  const verifiedVagueTerms = runVagueTermSweep(sourceText, aiVerifiedVague);
+  // 3. Walk the fixed checklist. Code decides every status.
+  const auditItems: AuditItem[] = [];
+  const briefFieldsMap = new Map<BriefFieldKey, DraftBriefField>();
 
-  // 4. Build Confirmed-Only Deliverables Checklist strictly from verified quotes.
-  const deliverablesChecklist: DeliverableChecklistItem[] = [];
-  const seenDeliverables = new Set<string>();
+  for (const spec of checklist) {
+    const item = decideChecklistItem(spec, rawMatchMap.get(spec.key), sourceText, projectType, {
+      vagueTerms,
+      contradictions,
+      injectionSpans,
+      stats,
+      isFallback: raw === null,
+    });
+    auditItems.push(item);
 
-  for (const deliv of raw.confirmedDeliverables ?? []) {
-    if (!deliv?.text?.trim()) continue;
-    const span = findVerifiedQuoteSpan(sourceText, deliv.quote);
-    if (!span) continue;
-    const text = deliv.text.trim();
-    const key = text.toLowerCase();
-    if (seenDeliverables.has(key)) continue;
-    seenDeliverables.add(key);
-    deliverablesChecklist.push({
-      id: `deliv-${deliverablesChecklist.length + 1}`,
-      text,
-      checked: false,
-      origin: 'client',
-      sourceQuote: sourceText.slice(span.start, span.end),
+    const confirmed = item.status === 'confirmed' && item.quote;
+    briefFieldsMap.set(spec.briefFieldKey, {
+      key: spec.briefFieldKey,
+      label: spec.briefLabel,
+      value: confirmed ? item.summary : TBC_LITERAL,
+      isTbc: !confirmed,
+      origin: confirmed ? 'client' : 'tool',
+      sourceQuote: confirmed ? item.quote : null,
     });
   }
 
-  if (deliverablesChecklist.length === 0) {
-    for (const item of auditItems) {
-      if (
-        item.status === 'confirmed' &&
-        item.quote &&
-        (item.category === 'deliverable' || item.category === 'feature')
-      ) {
-        const key = item.summary.toLowerCase();
-        if (seenDeliverables.has(key)) continue;
-        seenDeliverables.add(key);
-        deliverablesChecklist.push({
-          id: `deliv-${deliverablesChecklist.length + 1}`,
-          text: item.summary,
-          checked: false,
-          origin: 'client',
-          sourceQuote: item.quote,
+  // 4. Extra items beyond the checklist (model only), verified and grounded.
+  const extraItems = Array.isArray(raw?.extraItems) ? raw!.extraItems!.slice(0, 8) : [];
+  extraItems.forEach((extra, idx) => {
+    if (!extra || !extra.label?.trim()) return;
+    const span = findVerifiedQuoteSpan(sourceText, extra.quote);
+    const verbatimQuote = span ? sourceText.slice(span.start, span.end) : null;
+    if (auditItems.some((a) => a.quote && verbatimQuote && a.quote === verbatimQuote)) return;
+
+    const base = {
+      id: `ext-${idx + 1}`,
+      checklistKey: null,
+      briefFieldKey: null,
+      category: (extra.category || 'feature') as RequirementCategory,
+      label: extra.label.trim().slice(0, 120),
+      resolutionText: null,
+      evidenceSource: 'model' as const,
+    };
+    if (!span || !verbatimQuote) {
+      stats.quotesRejected++;
+      if (extra.proposedStatus === 'confirmed') {
+        stats.downgraded++;
+        auditItems.push({
+          ...base,
+          summary: extra.label.trim(),
+          status: 'unclear',
+          origin: 'tool',
+          quote: null,
+          quoteSpan: null,
+          reason: 'Proposed as confirmed, but the cited phrase is not in the client text, so it is not counted.',
+          verificationNote: NOTE_NOT_FOUND,
         });
       }
+      return;
     }
-  }
-
-  // 5. Prioritized Client Questions — capped at 7, sorted High -> Medium -> Low.
-  const clientQuestions: ClientQuestion[] = [];
-  const seenQuestions = new Set<string>();
-
-  for (const q of raw.clientQuestions ?? []) {
-    if (!q?.question?.trim()) continue;
-    const cleaned = q.question.trim();
-    const normKey = cleaned.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (seenQuestions.has(normKey)) continue;
-    seenQuestions.add(normKey);
-    const priority: QuestionPriority =
-      q.priority === 'high' || q.priority === 'medium' || q.priority === 'low'
-        ? q.priority
-        : 'medium';
-    clientQuestions.push({
-      id: `q-${clientQuestions.length + 1}`,
-      question: cleaned,
-      priority,
-      reason: q.reason?.trim() || 'Resolves an open scope decision before work starts.',
-      included: true,
-      origin: 'tool',
+    if (inInjection(span)) {
+      auditItems.push({ ...base, summary: verbatimQuote, status: 'unclear', origin: 'tool', quote: verbatimQuote, quoteSpan: span, reason: 'Not treated as a requirement.', verificationNote: NOTE_INJECTION });
+      return;
+    }
+    const nearby = sourceText.slice(Math.max(0, span.start - 60), span.end + 60);
+    const grounded = groundLine(extra.summary || extra.label, verbatimQuote, nearby, 2);
+    if (grounded.rewritten) stats.summariesRewritten++;
+    const contradictionHit = contradictions.find((c) => spansOverlap(c.spanA, span) || spansOverlap(c.spanB, span));
+    const vagueHit = vagueTerms.find((v) => spansOverlap(v.span, span));
+    const unclear = extra.proposedStatus !== 'confirmed' || grounded.rewritten || Boolean(contradictionHit) || Boolean(vagueHit);
+    auditItems.push({
+      ...base,
+      summary: grounded.text,
+      status: unclear ? 'unclear' : 'confirmed',
+      origin: 'client',
+      quote: verbatimQuote,
+      quoteSpan: span,
+      reason: contradictionHit
+        ? `Conflicting statements in request: "${contradictionHit.quoteA}" vs. "${contradictionHit.quoteB}".`
+        : vagueHit
+          ? vagueHit.reason
+          : unclear
+            ? extra.reason?.trim() || 'Ambiguous wording requires client clarification.'
+            : null,
+      verificationNote: grounded.rewritten ? NOTE_REWRITTEN : null,
     });
-  }
+  });
 
-  // Ensure missing high-weight checklist items are covered if fewer than 4 questions were returned
-  const weightedChecklist = [...checklist].sort((a, b) => b.priorityWeight - a.priorityWeight);
-  if (clientQuestions.length < 4) {
-    for (const spec of weightedChecklist) {
-      if (clientQuestions.length >= MAX_CLIENT_QUESTIONS) break;
-      const corresponding = auditItems.find((a) => a.checklistKey === spec.key);
-      if (corresponding && corresponding.status !== 'confirmed') {
-        const normKey = spec.fallbackQuestion.toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (!seenQuestions.has(normKey)) {
-          seenQuestions.add(normKey);
-          clientQuestions.push({
-            id: `q-fallback-${spec.key}`,
-            question: spec.fallbackQuestion,
-            priority: spec.fallbackPriority,
-            reason: `Clarifies ${spec.label.toLowerCase()} (${corresponding.status}).`,
-            included: true,
-            origin: 'tool',
-          });
+  // 5. Deliverables checklist: only verified, grounded lines.
+  const deliverablesChecklist: DeliverableChecklistItem[] = [];
+  const seen = new Set<string>();
+  const pushDeliverable = (text: string, quote: string) => {
+    const key = text.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    deliverablesChecklist.push({ id: `deliv-${deliverablesChecklist.length + 1}`, text, checked: false, origin: 'client', sourceQuote: quote });
+  };
+  for (const deliv of raw?.confirmedDeliverables ?? []) {
+    if (!deliv?.text?.trim()) continue;
+    const span = findVerifiedQuoteSpan(sourceText, deliv.quote);
+    if (!span) {
+      stats.quotesRejected++;
+      continue;
+    }
+    if (inInjection(span)) continue;
+    const quote = sourceText.slice(span.start, span.end);
+    // Deliverable lines are checked against their own quote, not the whole request.
+    const grounded = groundLine(deliv.text, quote, quote, 1);
+    if (grounded.rewritten) {
+      // The line claims more than its quote: leave it out rather than show a fragment.
+      stats.summariesRewritten++;
+      continue;
+    }
+    pushDeliverable(grounded.text, quote);
+  }
+  if (deliverablesChecklist.length === 0) {
+    for (const item of auditItems) {
+      if (item.status === 'confirmed' && item.quote && (item.category === 'deliverable' || item.category === 'feature')) {
+        if (item.evidenceSource === 'rule' && item.checklistKey === 'key_features') {
+          for (const part of item.summary.split(', ')) pushDeliverable(capitalise(part), part);
+        } else {
+          pushDeliverable(item.summary, item.quote);
         }
       }
     }
   }
 
-  clientQuestions.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
-  const cappedQuestions = clientQuestions.slice(0, MAX_CLIENT_QUESTIONS);
+  // 6. Client questions, decided in code: one per conflict and per open checklist item,
+  //    ranked by checklist weight. The model may only supply the wording.
+  const clientQuestions = buildQuestions(checklist, auditItems, vagueTerms, contradictions, raw);
 
   const briefFields = checklist.map((spec) => briefFieldsMap.get(spec.briefFieldKey)!);
 
+  const title = raw?.projectTitle?.trim();
+  const groundedTitle = title && novelWords(title, sourceText).length <= 1 && !hasUnsupportedFacts(title, sourceText) ? title : null;
+
   return {
     projectType,
-    projectTitle:
-      raw.projectTitle?.trim() ||
-      `${projectType.charAt(0).toUpperCase() + projectType.slice(1)} Project Brief`,
+    projectTitle: groundedTitle || `${capitalise(projectType)} project brief`,
     originalRequest: sourceText,
     analyzedAt: new Date().toISOString(),
-    analysisMode: 'ai',
-    fallbackNotice: null,
+    analysisMode: raw ? 'ai' : 'fallback',
+    fallbackNotice: raw ? null : fallbackNotice,
     auditItems,
-    vagueTerms: verifiedVagueTerms,
-    contradictions: verifiedContradictions,
+    vagueTerms,
+    contradictions,
     briefFields,
     deliverablesChecklist,
-    clientQuestions: cappedQuestions,
+    clientQuestions,
+    injectionSpans,
+    notices,
+    modelName: raw ? modelName : null,
+    verification: stats,
   };
 }
 
+interface DecideContext {
+  vagueTerms: VagueTermFlag[];
+  contradictions: ContradictionItem[];
+  injectionSpans: TextSpan[];
+  stats: VerificationStats;
+  isFallback: boolean;
+}
+
+function decideChecklistItem(
+  spec: ScopingChecklistSpec,
+  match: RawModelChecklistMatch | undefined,
+  sourceText: string,
+  projectType: ProjectType,
+  ctx: DecideContext,
+): AuditItem {
+  const { vagueTerms, contradictions, injectionSpans, stats } = ctx;
+  const inInjection = (span: TextSpan | null) => injectionSpans.some((i) => spansOverlap(i, span));
+  const base = {
+    id: `chk-${spec.key}`,
+    checklistKey: spec.key,
+    briefFieldKey: spec.briefFieldKey,
+    category: spec.category,
+    label: spec.label,
+    resolutionText: null,
+  };
+  const missing = (note: string | null = null): AuditItem => ({
+    ...base,
+    summary: ctx.isFallback ? 'Not found by the word-list check.' : 'Not mentioned in the pasted request.',
+    status: 'missing',
+    origin: 'tool',
+    quote: null,
+    quoteSpan: null,
+    reason: spec.missingReason,
+    verificationNote: note,
+    evidenceSource: null,
+  });
+
+  const contradiction = contradictions.find((c) => c.checklistKey === spec.key);
+  const vagueFor = (span: TextSpan | null) => vagueTerms.find((v) => (v.affects ?? []).includes(spec.key) && (!span || spansOverlap(v.span, span)));
+
+  // --- Candidate evidence from the model
+  let status: RequirementStatus = 'missing';
+  let quote: string | null = null;
+  let span: TextSpan | null = null;
+  let summary = '';
+  let reason: string | null = null;
+  let note: string | null = null;
+  let source: 'model' | 'rule' | null = null;
+
+  if (match && match.proposedStatus !== 'missing') {
+    const found = findVerifiedQuoteSpan(sourceText, match.quote);
+    if (!found) {
+      stats.quotesRejected++;
+      if (match.proposedStatus === 'confirmed') {
+        // A Confirmed item whose quote cannot be found is downgraded to Unclear, and its
+        // evidence is not counted: the brief keeps "To be confirmed".
+        stats.downgraded++;
+        return {
+          ...base,
+          summary: 'The AI proposed an answer here, but the words it quoted are not in the request.',
+          status: 'unclear',
+          origin: 'tool',
+          quote: null,
+          quoteSpan: null,
+          reason: 'Not counted. Check the request yourself or ask the client.',
+          verificationNote: NOTE_NOT_FOUND,
+          evidenceSource: 'model',
+        };
+      }
+      // An "unclear" claim without evidence counts for nothing.
+    } else if (inInjection(found)) {
+      if (match.proposedStatus === 'confirmed') stats.downgraded++;
+      return { ...missing(NOTE_INJECTION), reason: 'The only supporting text reads like an instruction to an AI tool, so it is not counted.' };
+    } else {
+      span = found;
+      quote = sourceText.slice(found.start, found.end);
+      source = 'model';
+      status = match.proposedStatus;
+      reason = match.reason?.trim() || null;
+      // The summary is checked against the quote and the words just around it.
+      const nearby = sourceText.slice(Math.max(0, found.start - 60), found.end + 60);
+      const grounded = groundLine(match.summary || quote, quote, nearby, 2);
+      summary = grounded.text;
+      if (grounded.rewritten) {
+        stats.summariesRewritten++;
+        note = NOTE_REWRITTEN;
+        // The model's claim says more than its quote does, so the quote does not confirm it.
+        if (status === 'confirmed') {
+          stats.downgraded++;
+          status = 'unclear';
+          reason = 'The AI described more than the quoted words say, so only the client\'s words are shown. Check this before relying on it.';
+        }
+      }
+      if (status === 'confirmed' && !isRelevantQuote(spec.key, quote)) {
+        stats.downgraded++;
+        status = 'unclear';
+        note = NOTE_IRRELEVANT;
+        reason = `The quoted words do not state a ${spec.label.toLowerCase()}.`;
+      }
+    }
+  }
+
+  // --- Backup evidence from deterministic rules (and the whole engine in fallback mode)
+  if (status === 'missing') {
+    const hit = detectEvidence(sourceText, projectType, spec.key, injectionSpans);
+    if (hit) {
+      stats.ruleEvidence++;
+      span = hit.span;
+      quote = hit.match;
+      summary = capitalise(hit.match);
+      if (spec.key === 'key_features') {
+        // List every feature the client named; each one is a verbatim phrase.
+        const all = detectAllEvidence(sourceText, projectType, spec.key, injectionSpans);
+        if (all.length > 1) summary = capitalise(all.map((h) => h.match).join(', '));
+      }
+      source = 'rule';
+      status = 'confirmed';
+      note = NOTE_RULE;
+      reason = null;
+    }
+  }
+
+  // --- Vague wording overrides a confirmation it overlaps
+  if (status === 'confirmed') {
+    const v = vagueFor(span);
+    if (v) {
+      if (source === 'model') stats.downgraded++;
+      status = 'unclear';
+      reason = v.reason;
+    }
+  }
+
+  // --- A conflict on this item always makes it Unclear
+  if (contradiction) {
+    if (status === 'confirmed' && source === 'model') stats.downgraded++;
+    return {
+      ...base,
+      summary: summary || `Conflicting statements: “${contradiction.quoteA}” and “${contradiction.quoteB}”.`,
+      status: 'unclear',
+      origin: 'client',
+      quote: quote ?? contradiction.quoteA,
+      quoteSpan: span ?? contradiction.spanA,
+      reason: `Conflicting statements in request: "${contradiction.quoteA}" vs. "${contradiction.quoteB}".`,
+      verificationNote: note,
+      evidenceSource: source ?? 'rule',
+    };
+  }
+
+  // --- Still nothing, but vague wording touches this item → Unclear, not Missing
+  if (status === 'missing') {
+    const v = vagueFor(null);
+    if (v && v.span) {
+      return {
+        ...base,
+        summary: `Mentioned only vaguely: “${v.quote}”.`,
+        status: 'unclear',
+        origin: 'client',
+        quote: v.quote,
+        quoteSpan: v.span,
+        reason: v.reason,
+        verificationNote: null,
+        evidenceSource: 'rule',
+      };
+    }
+    return missing();
+  }
+
+  return {
+    ...base,
+    summary: summary || capitalise(quote ?? ''),
+    status,
+    origin: 'client',
+    quote,
+    quoteSpan: span,
+    reason: status === 'unclear' ? reason || 'Mentioned in ambiguous terms; clarify before starting.' : null,
+    verificationNote: note,
+    evidenceSource: source,
+  };
+}
+
+function guessKeyForTopic(text: string, validKeys: Set<string>): string | null {
+  const t = text.toLowerCase();
+  const guesses: [RegExp, string][] = [
+    [/deadline|launch|date|timeline|time|deliver|friday|monday|asap|flexible|rush|week|month/, 'deadline'],
+    [/budget|price|cost|pay|\$|₹|rate/, 'budget'],
+    [/revision|round|feedback/, 'review_rounds'],
+    [/style|look|design|visual|tone/, 'visual_style'],
+    [/page|screen|scope|length|count|size/, 'pages_scope'],
+    [/feature|function|simple|fancy/, 'key_features'],
+  ];
+  for (const [re, key] of guesses) if (re.test(t) && validKeys.has(key)) return key;
+  return null;
+}
+
+function priorityForWeight(weight: number): QuestionPriority {
+  return weight >= 9 ? 'high' : weight >= 7 ? 'medium' : 'low';
+}
+
+function buildQuestions(
+  checklist: ScopingChecklistSpec[],
+  auditItems: AuditItem[],
+  vagueTerms: VagueTermFlag[],
+  contradictions: ContradictionItem[],
+  raw: RawModelAnalysis | null,
+): ClientQuestion[] {
+  const questions: ClientQuestion[] = [];
+  const coveredKeys = new Set<string>();
+  const usedFlags = new Set<string>();
+  const statusByKey = new Map(auditItems.filter((a) => a.checklistKey).map((a) => [a.checklistKey as string, a.status]));
+
+  // Model wording is accepted only for a checklist item that is still open.
+  const modelWording = new Map<string, string>();
+  for (const q of raw?.clientQuestions ?? []) {
+    const key = q.checklistKey?.trim();
+    if (!key || !statusByKey.has(key) || modelWording.has(key)) continue;
+    if (statusByKey.get(key) === 'confirmed') continue;
+    const text = q.question?.trim();
+    if (text && text.endsWith('?') && text.length <= 320) modelWording.set(key, text);
+  }
+
+  for (const c of contradictions) {
+    questions.push({
+      id: `q-${c.id}`,
+      question: `You mentioned “${c.quoteA}” and also “${c.quoteB}”. Which of these should I go with?`,
+      priority: 'high',
+      reason: c.reason,
+      included: true,
+      origin: 'tool',
+      checklistKey: c.checklistKey ?? null,
+    });
+    if (c.checklistKey) coveredKeys.add(c.checklistKey);
+  }
+
+  const ordered = checklist.map((spec, i) => ({ spec, i })).sort((a, b) => b.spec.priorityWeight - a.spec.priorityWeight || a.i - b.i);
+  for (const { spec } of ordered) {
+    const item = auditItems.find((a) => a.checklistKey === spec.key);
+    if (!item || item.status === 'confirmed' || coveredKeys.has(spec.key)) continue;
+    coveredKeys.add(spec.key);
+    const flag = item.status === 'unclear' ? vagueTerms.find((v) => (v.affects ?? [])[0] === spec.key && !usedFlags.has(v.id) && v.suggestedQuestion) : undefined;
+    if (flag) usedFlags.add(flag.id);
+    const text = modelWording.get(spec.key) ?? flag?.suggestedQuestion ?? spec.fallbackQuestion;
+    questions.push({
+      id: `q-${spec.key}`,
+      question: text,
+      priority: item.status === 'unclear' && spec.priorityWeight >= 7 ? 'high' : priorityForWeight(spec.priorityWeight),
+      reason: item.status === 'missing' ? `${spec.label}: not mentioned in the request.` : `${spec.label}: ${item.reason ?? 'mentioned, but not clearly.'}`,
+      included: true,
+      origin: 'tool',
+      checklistKey: spec.key,
+    });
+  }
+
+  questions.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+  return questions.slice(0, MAX_CLIENT_QUESTIONS);
+}
+
+/** Backwards-compatible wrappers used by server.ts. */
+export function buildVerifiedAnalysis(
+  sourceText: string,
+  projectType: ProjectType,
+  raw: RawModelAnalysis,
+  modelName: string | null = null,
+): BriefAnalysisResult {
+  return buildAnalysis(sourceText, projectType, { raw, modelName });
+}
+
 /**
- * Deterministic word-list + fixed scoping checklist fallback when the AI call
- * fails or times out. Never invents Confirmed items — all checklist items remain
- * honestly marked Missing (To be confirmed), while vague terms are still flagged
- * verbatim and up to 7 prioritized questions are generated from the checklist.
+ * Fallback when no model is available: the same rules run (word list, checklist
+ * detectors, contradiction rules). Nothing is invented; items the rules cannot find
+ * stay Missing and the banner says so.
  */
 export function buildDeterministicFallbackAnalysis(
   sourceText: string,
   projectType: ProjectType,
   failureReason: string,
 ): BriefAnalysisResult {
-  const checklist = SCOPING_CHECKLISTS[projectType];
-  const vagueTerms = runVagueTermSweep(sourceText);
-
-  const auditItems: AuditItem[] = checklist.map((spec) => ({
-    id: `chk-${spec.key}`,
-    checklistKey: spec.key,
-    briefFieldKey: spec.briefFieldKey,
-    category: spec.category,
-    label: spec.label,
-    summary: 'Not automatically extracted while AI is unavailable — review original text or resolve manually.',
-    status: 'missing',
-    origin: 'tool',
-    quote: null,
-    quoteSpan: null,
-    reason: spec.missingReason,
-    verificationNote: 'word-list fallback mode',
-    resolutionText: null,
-  }));
-
-  const briefFields: DraftBriefField[] = checklist.map((spec) => ({
-    key: spec.briefFieldKey,
-    label: spec.briefLabel,
-    value: TBC_LITERAL,
-    isTbc: true,
-    origin: 'tool',
-    sourceQuote: null,
-  }));
-
-  const questions: ClientQuestion[] = [];
-  const seen = new Set<string>();
-
-  // Prioritize checklist questions by priorityWeight, up to 7
-  const weightedChecklist = [...checklist].sort((a, b) => b.priorityWeight - a.priorityWeight);
-  for (const spec of weightedChecklist) {
-    if (questions.length >= MAX_CLIENT_QUESTIONS) break;
-    const norm = spec.fallbackQuestion.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (seen.has(norm)) continue;
-    seen.add(norm);
-    questions.push({
-      id: `q-fallback-${spec.key}`,
-      question: spec.fallbackQuestion,
-      priority: spec.fallbackPriority,
-      reason: `Required scoping decision: ${spec.label}.`,
-      included: true,
-      origin: 'tool',
-    });
-  }
-
-  questions.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
-
-  return {
-    projectType,
-    projectTitle: `${projectType.charAt(0).toUpperCase() + projectType.slice(1)} Draft Brief`,
-    originalRequest: sourceText,
-    analyzedAt: new Date().toISOString(),
-    analysisMode: 'fallback',
-    fallbackNotice: failureReason,
-    auditItems,
-    vagueTerms,
-    contradictions: [],
-    briefFields,
-    deliverablesChecklist: [],
-    clientQuestions: questions.slice(0, MAX_CLIENT_QUESTIONS),
-  };
+  return buildAnalysis(sourceText, projectType, { raw: null, fallbackNotice: failureReason });
 }

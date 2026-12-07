@@ -81,18 +81,24 @@ export function restoreAnalysisPlaceholders(
       question: restore(q.question),
       reason: restore(q.reason),
     })),
+    injectionSpans: (data.injectionSpans ?? [])
+      .map((sp) => findSimpleSpan(restoredSource, restore(data.originalRequest.slice(sp.start, sp.end))))
+      .filter((sp): sp is TextSpan => sp !== null),
   };
 }
 
+function auditCounts(data: BriefAnalysisResult) {
+  const count = (status: string) => data.auditItems.filter((i) => i.status === status).length;
+  return { confirmed: count('confirmed'), unclear: count('unclear'), missing: count('missing'), resolved: count('resolved') };
+}
+
 export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
-  const confirmedCount = data.auditItems.filter((i) => i.status === 'confirmed').length;
-  const unclearCount = data.auditItems.filter((i) => i.status === 'unclear').length;
-  const missingCount = data.auditItems.filter((i) => i.status === 'missing').length;
+  const { confirmed: confirmedCount, unclear: unclearCount, missing: missingCount, resolved: resolvedCount } = auditCounts(data);
 
   const lines: string[] = [
     `# ${data.projectTitle}`,
     '',
-    `Project Type: ${PROJECT_TYPE_LABELS[data.projectType]} | Audit Summary: ${confirmedCount} Confirmed · ${unclearCount} Unclear · ${missingCount} Missing`,
+    `Project Type: ${PROJECT_TYPE_LABELS[data.projectType]} | Audit Summary: ${confirmedCount} Confirmed · ${unclearCount} Unclear · ${missingCount} Missing${resolvedCount ? ` · ${resolvedCount} Resolved by you` : ''}`,
     '',
     '## Draft Brief (Confirmed & User-Resolved Details Only)',
     '',
@@ -122,7 +128,7 @@ export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
 
   lines.push('', '## Scope Audit & Evidence', '');
   for (const item of data.auditItems) {
-    const statusLabel = item.status.charAt(0).toUpperCase() + item.status.slice(1);
+    const statusLabel = item.status === 'resolved' ? 'Resolved by you' : item.status.charAt(0).toUpperCase() + item.status.slice(1);
     const quotePart = item.quote ? ` — Quote: "${item.quote}"` : '';
     const notePart = item.verificationNote ? ` [${item.verificationNote}]` : '';
     lines.push(
@@ -151,14 +157,12 @@ export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
 }
 
 export function formatBriefAsPlainText(data: BriefAnalysisResult): string {
-  const confirmedCount = data.auditItems.filter((i) => i.status === 'confirmed').length;
-  const unclearCount = data.auditItems.filter((i) => i.status === 'unclear').length;
-  const missingCount = data.auditItems.filter((i) => i.status === 'missing').length;
+  const { confirmed: confirmedCount, unclear: unclearCount, missing: missingCount, resolved: resolvedCount } = auditCounts(data);
 
   const lines: string[] = [
     data.projectTitle.toUpperCase(),
     `Project Type: ${PROJECT_TYPE_LABELS[data.projectType]}`,
-    `Scope Audit: ${confirmedCount} Confirmed | ${unclearCount} Unclear | ${missingCount} Missing`,
+    `Scope Audit: ${confirmedCount} Confirmed | ${unclearCount} Unclear | ${missingCount} Missing${resolvedCount ? ` | ${resolvedCount} Resolved by you` : ''}`,
     '',
     'DRAFT BRIEF',
     '-----------',

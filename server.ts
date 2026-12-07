@@ -1,9 +1,9 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { MAX_REQUEST_CHARS, type ProjectType } from './src/types/brief.ts';
-import { analyzeRequestWithGemini } from './server/gemini.ts';
+import { analyzeRequestWithModel, isAnyModelConfigured } from './server/gemini.ts';
 import { buildDeterministicFallbackAnalysis, buildVerifiedAnalysis } from './server/verifier.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,8 +14,12 @@ const VALID_PROJECT_TYPES = new Set<ProjectType>(['website', 'app', 'video', 'ot
 
 // Per-IP sliding-window rate limiter (15 analysis requests per minute per IP)
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 15;
+const RATE_MAX_REQUESTS = Number(process.env.RATE_LIMIT_PER_MINUTE) || 15;
 const ipRequestLog = new Map<string, number[]>();
+
+export function resetRateLimit(): void {
+  ipRequestLog.clear();
+}
 
 function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
@@ -44,7 +48,7 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number }
 
 function classifyErrorForUser(err: unknown): { errorType: string; userMessage: string } {
   const raw = err instanceof Error ? err.message : '';
-  if (raw.includes('GEMINI_API_KEY')) {
+  if (raw.includes('GEMINI_API_KEY') || raw.includes('not configured')) {
     return {
       errorType: 'missing_api_key',
       userMessage: 'AI service key is not configured on the server.',
@@ -116,9 +120,17 @@ async function handleAnalyse(req: Request, res: Response): Promise<void> {
     ? (rawType as ProjectType)
     : 'website';
 
+  if (!isAnyModelConfigured()) {
+    console.error(JSON.stringify({ event: 'analyse_fallback', inputLength: requestText.length, projectType, errorType: 'missing_api_key' }));
+    res.json(buildDeterministicFallbackAnalysis(requestText, projectType, 'AI analysis is not configured on this server.'));
+    return;
+  }
+
   try {
-    const rawModelAnalysis = await analyzeRequestWithGemini(requestText, projectType);
-    const verified = buildVerifiedAnalysis(requestText, projectType, rawModelAnalysis);
+    const run = await analyzeRequestWithModel(requestText, projectType);
+    const verified = buildVerifiedAnalysis(requestText, projectType, run.analysis, run.model);
+    console.log(JSON.stringify({ event: 'analyse', inputLength: requestText.length, projectType, model: run.model }));
+    res.setHeader('Cache-Control', 'no-store');
     res.json(verified);
   } catch (err) {
     const { errorType, userMessage } = classifyErrorForUser(err);
@@ -139,20 +151,30 @@ async function handleAnalyse(req: Request, res: Response): Promise<void> {
   }
 }
 
-async function startServer() {
+const IS_PRODUCTION = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
+
+export async function createApp({ withFrontend = true } = {}) {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, ai: isAnyModelConfigured() });
   });
 
   // Support both /api/analyse (Round 1 Plan spelling) and /api/analyze
   app.post('/api/analyse', handleAnalyse);
   app.post('/api/analyze', handleAnalyse);
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (!withFrontend) return app;
+
+  if (!IS_PRODUCTION) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -167,12 +189,20 @@ async function startServer() {
     });
   }
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApp();
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`BriefReady server running at http://localhost:${PORT}`);
+    console.log(`BriefReady server running at http://localhost:${PORT} (${IS_PRODUCTION ? 'production' : 'development'})`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start BriefReady server:', err);
-  process.exit(1);
-});
+// Start only when run directly (not when imported by tests).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  startServer().catch((err) => {
+    console.error('Failed to start BriefReady server:', err);
+    process.exit(1);
+  });
+}

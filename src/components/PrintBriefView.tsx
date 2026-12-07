@@ -13,6 +13,7 @@ export const PrintBriefView: React.FC<PrintBriefViewProps> = ({ data }) => {
   const confirmed = data.auditItems.filter((i) => i.status === 'confirmed').length;
   const unclear = data.auditItems.filter((i) => i.status === 'unclear').length;
   const missing = data.auditItems.filter((i) => i.status === 'missing').length;
+  const resolved = data.auditItems.filter((i) => i.status === 'resolved').length;
   const includedQuestions = data.clientQuestions.filter((q) => q.included);
   const contradictions = data.contradictions ?? [];
 
@@ -21,7 +22,7 @@ export const PrintBriefView: React.FC<PrintBriefViewProps> = ({ data }) => {
       <header className="border-b border-[#1C1917] pb-4">
         <p className="font-mono text-xs text-[#57534E]">
           BriefReady Draft Brief · {PROJECT_TYPE_LABELS[data.projectType]} · {confirmed} Confirmed ·{' '}
-          {unclear} Unclear · {missing} Missing
+          {unclear} Unclear · {missing} Missing{resolved > 0 ? ` · ${resolved} Resolved by you` : ''}
         </p>
         <h1 className="mt-1 font-serif text-3xl font-semibold">{data.projectTitle}</h1>
       </header>
