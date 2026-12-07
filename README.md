@@ -4,7 +4,7 @@ Paste one client request. BriefReady shows what the request **confirms**, what i
 
 > Round 2 build. Start with [`docs/ROUND2-SUBMISSION.md`](docs/ROUND2-SUBMISSION.md): it maps every submission requirement and judging criterion to evidence in this repository. [`docs/CHANGES.md`](docs/CHANGES.md) lists what changed since the first AI Studio version.
 
-**Live demo:** `<add your deployed URL>` · **Repository:** https://github.com/mrcicada08/BriefReady
+**Live demo:** https://briefready-nch2.onrender.com/ · **Repository:** https://github.com/mrcicada08/BriefReady
 
 ## How it works
 
