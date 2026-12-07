@@ -63,4 +63,3 @@ _Fill in from the form's Responses tab._
 
 ![Feedback form summary](feedback-summary.png)
 
-_Upload a screenshot of the form's summary charts as `docs/feedback-summary.png`. The raw responses are kept in the team's Google Sheet and can be shared with the organisers on request._
