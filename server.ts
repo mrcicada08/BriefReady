@@ -3,7 +3,7 @@ import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { MAX_REQUEST_CHARS, type ProjectType } from './src/types/brief.ts';
-import { analyzeRequestWithModel, isAnyModelConfigured } from './server/gemini.ts';
+import { analyzeRequestWithModel, isAnyModelConfigured, safeErrorDetail, testModelConnection } from './server/gemini.ts';
 import { buildDeterministicFallbackAnalysis, buildVerifiedAnalysis } from './server/verifier.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -71,6 +71,24 @@ function classifyErrorForUser(err: unknown): { errorType: string; userMessage: s
     return {
       errorType: 'timeout',
       userMessage: 'The AI analysis timed out before responding.',
+    };
+  }
+  if (raw.includes('NOT_FOUND') || /\b404\b/.test(raw)) {
+    return {
+      errorType: 'model_not_found',
+      userMessage: 'The AI model named in GEMINI_MODEL was not found for this API key.',
+    };
+  }
+  if (raw.includes('INVALID_ARGUMENT') || raw.includes('FAILED_PRECONDITION') || /\b400\b/.test(raw)) {
+    return {
+      errorType: 'bad_request',
+      userMessage: 'Gemini rejected the request settings (for example the model, region or billing setup).',
+    };
+  }
+  if (/fetch failed|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|network/i.test(raw)) {
+    return {
+      errorType: 'network_error',
+      userMessage: 'The server could not connect to the Gemini API.',
     };
   }
   if (raw.includes('Zod') || raw.includes('JSON')) {
@@ -141,6 +159,8 @@ async function handleAnalyse(req: Request, res: Response): Promise<void> {
         inputLength: requestText.length,
         projectType,
         errorType,
+        // Error text from the API only (never the client's request), to make failures diagnosable.
+        detail: safeErrorDetail(err),
       }),
     );
 
@@ -166,6 +186,19 @@ export async function createApp({ withFrontend = true } = {}) {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, ai: isAnyModelConfigured() });
+  });
+
+  // Open this in a browser to see exactly why AI analysis fails (counts toward the rate limit).
+  app.get('/api/health/model', async (req, res) => {
+    const rate = checkRateLimit(req.ip || req.socket.remoteAddress || 'unknown');
+    if (!rate.allowed) {
+      res.status(429).json({ ok: false, detail: `Too many requests. Try again in ${rate.retryAfterSec} seconds.` });
+      return;
+    }
+    const result = await testModelConnection();
+    const { errorType } = result.ok ? { errorType: null } : classifyErrorForUser(new Error(result.detail));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ...result, errorType });
   });
 
   // Support both /api/analyse (Round 1 Plan spelling) and /api/analyze
