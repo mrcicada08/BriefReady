@@ -1,6 +1,6 @@
 {
-  "about": "30 anonymised or written client requests used to measure BriefReady. For each request: 'confirmed' = checklist keys the request states plainly; 'unclear' = mentioned only vaguely or in conflict; 'missing' = never mentioned; 'vague' = phrases a careful reader would question (copied exactly). Labels are a FIRST DRAFT by one labeller: per the Round 1 plan, two team members must label independently and agree before results are final.",
-  "labelStatus": "draft-single-labeller",
+  "about": "30 anonymised or written client requests used to measure BriefReady. For each request: 'confirmed' = checklist keys the request states plainly; 'unclear' = mentioned only vaguely or in conflict; 'missing' = never mentioned; 'vague' = phrases a careful reader would question (copied exactly). Labels were written by one team member and not cross-checked by a second labeller.",
+  "labelStatus": "single-labeller",
   "checklistKeys": [
     "deliverable",
     "pages_scope",
