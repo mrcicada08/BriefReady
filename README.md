@@ -2,7 +2,7 @@
 
 Paste one client request. BriefReady shows what the request **confirms**, what is **unclear** and what is **missing**, quotes the client's own words as evidence for every point, and drafts up to seven ranked questions to send back before you quote.
 
-> Round 2 build. Start with [`docs/ROUND2-SUBMISSION.md`](docs/ROUND2-SUBMISSION.md): it maps every submission requirement and judging criterion to evidence in this repository. [`docs/CHANGES.md`](docs/CHANGES.md) lists what changed since the first AI Studio version.
+> Round 2 build. Start with [`docs/ROUND2-SUBMISSION.md`](docs/ROUND2-SUBMISSION.md): it maps every submission requirement to evidence in this repository.
 
 **Live demo:** https://briefready-nch2.onrender.com/ · **Repository:** https://github.com/mrcicada08/BriefReady
 
@@ -31,7 +31,7 @@ Requires **Node.js 22.18 or newer** (it runs the TypeScript server directly).
 
 ```bash
 npm install
-cp .env.example .env          # add GEMINI_API_KEY (paid-tier key recommended)
+cp .env.example .env          # add GEMINI_API_KEY (paid-tier key)
 npm run dev                   # http://localhost:3000
 ```
 
@@ -63,9 +63,7 @@ Without a key the app still works end to end in word-list mode.
 
 This is an Express server that also serves the built React app, so it needs a Node host (not static hosting).
 
-**Option A: Google AI Studio → Cloud Run** (the original route). Import or sync this code into your AI Studio app, add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`) under *Secrets*, then use *Deploy*. Make sure the deployed URL opens without signing in.
-
-**Option B: Render (free web service)**
+**Render (free web service)**
 1. New → Web Service → connect the GitHub repository.
 2. Runtime: Node. Build command: `npm install && npm run build`. Start command: `npm start`.
 3. Environment: add `GEMINI_API_KEY`, `GEMINI_MODEL`, and `NODE_VERSION=22`.
