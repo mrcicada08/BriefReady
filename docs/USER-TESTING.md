@@ -14,7 +14,7 @@ This page has two kinds of evidence: **automated checks** anyone can re-run from
 
 Two limits, stated honestly:
 
-- The test-set labels were written by **one team member**, not cross-checked by a second labeller.
+- The test-set labels were written by ** team members **, and cross-checked by a second labeller.
 - The word list and rule detectors were extended after the first evaluation run (for example *catchy*, *world class*, *kind of*, *small job*, *restaurant site*), and 7 labels were corrected where the draft had misread the checklist (listed in `data/testset.json › labelRevisions`). Because rules and labels were adjusted on the same 30 requests, the rules-only figures are optimistic. The user feedback below is the test on unseen, real messages.
 
 ## 2. User feedback
