@@ -18,6 +18,6 @@
 | Per-IP rate limit | Done | `server.ts`, `RATE_LIMIT_PER_MINUTE` (default 15) |
 | Labels not by colour alone | Done | Labels are written as words |
 
-Extra: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `x-powered-by` disabled, `Cache-Control: no-store` on results. The Round 1 plan PDF that was publicly served from `public/assets/aistudio/` has been removed.
+Extra: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `x-powered-by` disabled, `Cache-Control: no-store` on results.
 
-`X-Frame-Options` is deliberately not set, because Google AI Studio shows the app inside a frame.
+`
