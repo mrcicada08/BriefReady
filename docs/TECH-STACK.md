@@ -41,7 +41,7 @@ Returns a `BriefAnalysisResult` (`src/types/brief.ts`): audit items with quotes 
 | Scoping checklists | `server/checklists.ts` | 10 items each for website, app, video, other; priority weights; fallback questions |
 | Vague-word rules | `server/vagueTerms.ts` | 56 rules with reason, suggested question and affected checklist items |
 | Evidence detectors and contradiction rules | `server/rules.ts` | Conservative patterns; evidence is always a substring of the request |
-| Test set | `data/testset.json` | 30 requests including one-line, long-email, contact-detail, injection, conflicting-date and near-empty cases. Labels are a first draft by one labeller (see `USER-TESTING.md`). |
+| Test set | `data/testset.json` | 30 requests including one-line, long-email, contact-detail, injection, conflicting-date and near-empty cases. Labels written by one team member (see `USER-TESTING.md`). |
 | Injection set | `scripts/injection-check.ts` | 20 crafted inputs |
 | Samples | `src/data/samples.ts` | 3 requests |
 

@@ -4,7 +4,7 @@
 
 | Member | Roles (from plan) | Contribution to the Round 2 build |
 |---|---|---|
-| Malavika | Product & Research Engineer; QA & Evaluation | Research base and problem evidence; test set requests and labels (`data/testset.json`); evaluation runs and reports (`docs/evaluation-*.md`); usability sessions (`docs/USER-TESTING.md`); documentation |
+| Malavika | Product & Research Engineer; QA & Evaluation | Research base and problem evidence; test set requests and labels (`data/testset.json`); evaluation runs and reports (`docs/evaluation-*.md`); user feedback form and results (`docs/USER-TESTING.md`); documentation |
 | Jivtesh | Product & Research Engineer; Frontend & UX Engineer | Test-set edge cases (one-line, long email, conflicting dates); review UI: request pane, highlights, brief and checklist editing (`src/components/`); documentation |
 | Manav | AI & Backend Engineer; QA & Evaluation | Prompt and JSON schema (`server/gemini.ts`, `server/modelShared.ts`); backup model (`server/openai.ts`); quote verifier and grounding (`server/verifier.ts`); injection tests (`scripts/injection-check.ts`) |
 | Kshiti | AI & Backend Engineer; Frontend & UX Engineer | Word list and fallback rules (`server/vagueTerms.ts`, `server/rules.ts`); rate limiting and injection defences (`server.ts`, `server/rules.ts`); masking (`src/utils/pii.ts`); click-to-highlight, saved state and copy/print flows |

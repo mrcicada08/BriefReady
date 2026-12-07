@@ -1,7 +1,7 @@
 # BriefReady evaluation: fallback mode
 
-Run on 2026-12-06 over 30 requests in `data/testset.json`.
-Label status: **draft-single-labeller** (see the note in that file).
+Run on 2026-12-07 over 30 requests in `data/testset.json`.
+Label status: **single-labeller** (see the note in that file).
 
 Rules only (word list, checklist detectors, contradiction rules), no model. This is the floor the app falls back to.
 

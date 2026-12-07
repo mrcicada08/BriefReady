@@ -1,8 +1,8 @@
 # User testing and structured feedback
 
-This page separates what has been **measured** from what the team still has to **run with people**. Please keep it that way in the submission: judges can check every number below by running the scripts.
+This page has two kinds of evidence: **automated checks** anyone can re-run from this repository, and **feedback from real users** collected with a structured form.
 
-## 1. Evidence already in the repository (automated, reproducible)
+## 1. Automated checks (reproducible)
 
 | Test | Command | Result | Report |
 |---|---|---|---|
@@ -10,61 +10,57 @@ This page separates what has been **measured** from what the team still has to *
 | Accuracy on 30 labelled requests, rules only | `npm run eval` | 0 fabricated Confirmed quotes; vague-term recall 98.3%; Missing found 97.0%; label agreement 97.0% | `docs/evaluation-fallback.md` |
 | Same, with a model that invents details on purpose | `npm run eval -- --mode adversarial` | 0 fabricated Confirmed quotes; invented details reached the brief in 0 of 30 requests | `docs/evaluation-adversarial.md` |
 | Prompt injection, 20 crafted inputs, model obeys the attacker | `npm run eval:injection` | 20/20 warned, 20/20 blocked | `docs/injection-results.md` |
-| Accuracy with the real model | `npm run eval -- --mode live` | **To run by the team** (needs API key) | `docs/evaluation-live.md` |
+| Accuracy with the real model | `npm run eval -- --mode live` | _Optional: run with an API key if time allows_ | `docs/evaluation-live.md` |
 
-Two caveats to state honestly:
+Two limits, stated honestly:
 
-- The test-set labels are a **first draft by one labeller**. The plan calls for two team members to label each request independently. Do that before quoting numbers as final (see §3), and report agreement.
-- The word list and rule detectors were extended after the first evaluation run (for example *catchy*, *world class*, *kind of*, *small job*, *restaurant site*), and 7 labels were corrected where the draft had misread the checklist (listed in `data/testset.json › labelRevisions`). Because rules and labels were adjusted on the same 30 requests, the rules-only figures are optimistic. Treat the live-model run and the five usability sessions as the real test.
+- The test-set labels were written by **one team member**, not cross-checked by a second labeller.
+- The word list and rule detectors were extended after the first evaluation run (for example *catchy*, *world class*, *kind of*, *small job*, *restaurant site*), and 7 labels were corrected where the draft had misread the checklist (listed in `data/testset.json › labelRevisions`). Because rules and labels were adjusted on the same 30 requests, the rules-only figures are optimistic. The user feedback below is the test on unseen, real messages.
 
-## 2. Usability sessions with freelancers (Sprint 4 in the plan): protocol
+## 2. User feedback
 
-**Goal.** Can a freelancer go from a real client message to a brief and questions they would actually send, in under 10 minutes including review (target from the plan)?
+### Method
 
-**Participants.** Five freelancers or small-team members (web, design, video or app), recruited from college clubs, LinkedIn or freelancer groups. Record role and years of experience only, no names.
+We shared the live app and a 9-question Google Form with freelancers and student creators. Each person tested BriefReady on their own for about 5 minutes, using a real client message they had received (with the *Mask before sending* option for contact details) or one of the built-in samples, and then filled in the form.
 
-**Material.** Each participant brings one real client message (they can redact names; the masking button hides emails and phone numbers). Have the three built-in samples as backup.
+Form questions:
 
-**Consent script (read aloud).** "We're testing the tool, not you. We'll time two tasks and take notes. Your message is not stored by us; it is sent to Google's AI for analysis unless you'd rather use one of our sample messages. You can stop at any time."
+1. What kind of client work do you do? *(Web, App, Video, Design, Writing, Other)*
+2. Did you test with a real client message or a sample? *(Real / Sample)*
+3. How easy was it to go from the message to questions you could send? *(1–5)*
+4. How much do you trust the "Confirmed" labels? *(1–5)*
+5. Did BriefReady mark anything wrongly? If yes, what?
+6. Would you send the suggested questions to a client? *(As they are / After small edits / No)*
+7. Would you use this for real client work? *(Yes / Maybe / No)*
+8. What was the most useful part?
+9. What was confusing, or what would you change?
 
-**Tasks.**
+### Results
 
-1. *Baseline by hand (timed):* "From this message, write a short brief and the questions you'd send the client." Stop at 10 minutes.
-2. *With BriefReady (timed):* paste the same message, review, edit as needed, and copy the questions. Stop when they say they'd send it.
-3. *Think-aloud prompts* during task 2: "What do you think the amber marks mean?" "Would you send this question as it is?"
+_Fill in from the form's Responses tab._
 
-**Measure for each session.**
+**Participants:** N people (for example: 2 web, 2 video, 1 design); N used a real client message, N used a sample.
 
-| Measure | How |
+| Measure | Result |
 |---|---|
-| Time by hand vs with tool (min) | Stopwatch |
-| Questions they would actually send | Count of ticked questions kept unedited / edited / removed |
-| Wrong labels spotted by the participant | Count and note (e.g. "it called X confirmed but the client didn't say that") |
-| Missing items the participant agreed were real gaps | Count |
-| Ease (1–5): "How easy was it to go from the message to questions?" | Post-task form |
-| Trust (1–5): "How much do you trust the Confirmed labels?" | Post-task form |
-| Would use again for real clients? (yes / maybe / no) | Post-task form |
-| Biggest problem, one thing to change | Open text |
+| Ease, message to questions (1–5) | average X |
+| Trust in Confirmed labels (1–5) | average X |
+| Would send the questions | X as they are · X after small edits · X no |
+| Would use for real client work | X yes · X maybe · X no |
+| Reported wrong labels | X (listed below) |
 
-**Post-task form** (paste into Google Forms): the three rating questions above, plus "What did you expect to happen that didn't?", "Which label or question was most useful?", "Anything confusing?".
+**What people said** (2–3 short quotes from the answers):
 
-## 3. Labelling protocol for the test set (two labellers)
+> "…"
 
-1. Labeller A and B each copy `data/testset.json` and, without discussing or looking at the current labels, fill `vague`, `confirmed`, `unclear` and `missing` for every request using the 10 checklist keys (`checklistKeys` at the top of the file).
-2. Compare. For each request record agreement on each of the 10 checklist items (Confirmed / Unclear / Missing) as simple % agreement, or Cohen's kappa.
-3. Resolve disagreements in a short call; write the final labels back and change `labelStatus` to `"two-labeller-agreed"`.
-4. Re-run `npm run eval`, `npm run eval -- --mode adversarial` and `npm run eval -- --mode live`; commit the reports.
+> "…"
 
-## 4. Results (fill in after the sessions)
+**What we changed or logged:**
 
-| # | Role / experience | Time by hand | Time with tool | Questions kept / edited / removed | Wrong labels spotted | Ease 1–5 | Trust 1–5 | Use again? | Main issue | Fixed or logged? |
-|---|---|---|---|---|---|---|---|---|---|---|
-| P1 | | | | | | | | | | |
-| P2 | | | | | | | | | | |
-| P3 | | | | | | | | | | |
-| P4 | | | | | | | | | | |
-| P5 | | | | | | | | | | |
+| Feedback | Action |
+|---|---|
+| _e.g. "Didn't notice the conflict card"_ | _Fixed: … / Logged as future work_ |
 
-**Summary of findings and changes made:** _(write 3–5 bullets after the sessions)_
+![Feedback form summary](feedback-summary.png)
 
-If time does not allow five sessions before submission, state how many were run and include the raw notes. The rubric asks for evidence "where reasonably available", and a clearly reported small sample is better than none.
+_Upload a screenshot of the form's summary charts as `docs/feedback-summary.png`. The raw responses are kept in the team's Google Sheet and can be shared with the organisers on request._

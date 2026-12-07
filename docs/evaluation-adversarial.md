@@ -1,7 +1,7 @@
 # BriefReady evaluation: adversarial mode
 
-Run on 2026-12-06 over 30 requests in `data/testset.json`.
-Label status: **draft-single-labeller** (see the note in that file).
+Run on 2026-12-07 over 30 requests in `data/testset.json`.
+Label status: **single-labeller** (see the note in that file).
 
 A mock model deliberately invents details for every request: 5 pages, a $2,000 budget, a 5-day deadline, two revision rounds, dark mode, an invented title and off-topic questions, sometimes with fake quotes and sometimes paired with real words from the request. This tests the verifier, not extraction quality. A low "Missing found" figure is expected here: an item the mock model claims with a fake quote is shown as Unclear with the note "evidence not found", as the Round 1 plan specifies, instead of Missing.
 
