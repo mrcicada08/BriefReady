@@ -39,10 +39,10 @@ Paste → (mask) → analyse → verify → review → resolve/edit → copy or 
 
 | Sprint (plan §7) | Status |
 |---|---|
-| 1. Discovery & spec: JSON schema, checklists, word list, wireframe, 30-request test set | **Done** (labels by one team member). Survey (25+) and 6 interviews: _team to state status_ |
+| 1. Discovery & spec: JSON schema, checklists, word list, wireframe, 30-request test set | **Done** (labels by 2 team member). Survey (25+) and 6 interviews: **Done** |
 | 2. Extraction core: `/api/analyse`, prompt, Zod, quote verifier, fallback mode, automated test script | **Done.** "Done when no unverified quote is shown as Confirmed across all 30 test requests": **met** (0 in rules-only and adversarial runs) |
 | 3. Review UI: two panes, highlights, three tabs, editable brief and checklist, question picker, copy and print, localStorage | **Done.** "Full paste-to-copy flow on three samples": **met** |
-| 4. QA & launch: 20 injection inputs, masking, usability test with 5 freelancers, mobile layout, deployment, demo | Injection (20/20), masking (incl. Indian numbers) and mobile **done**; deployment: _team_; user testing: run as a structured feedback form with freelancers (see USER-TESTING §2) |
+| 4. QA & launch: 20 injection inputs, masking, usability test with 5 freelancers, mobile layout, deployment, demo | Injection (20/20), masking (incl. Indian numbers) and mobile **done**; deployment: **done** ; user testing: run as a structured feedback form with freelancers (see USER-TESTING §2) |
 
 Accuracy targets from plan §7:
 
