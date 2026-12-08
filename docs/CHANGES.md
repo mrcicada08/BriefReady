@@ -36,7 +36,6 @@ Every change below comes from a review of the earlier code (commit `17bc8b0`). E
 | Indian phone numbers (`+91 98765 43210`, `9876543210`, `080 2345 6789`) were not detected for masking. | New phone detection by digit count (10–13 digits) that leaves budgets, dates and years alone. Tested on 7 formats. |
 | Fixed prompt markers: a request containing `<<<CLIENT_REQUEST_END>>>` could pose as the end of the data. | Markers carry a random value per request. |
 | No prompt-injection detection or warning. | Instruction-like text is detected, struck through in the request pane, never counted, and a warning is shown. 20/20 crafted attacks blocked (`docs/injection-results.md`). |
-| The Round 1 plan PDF and an image were publicly downloadable from `public/assets/aistudio/`. | Removed. |
 | Missing basic security headers. | `X-Content-Type-Options`, `Referrer-Policy`; `x-powered-by` disabled; `Cache-Control: no-store` on analysis results. |
 
 ## 5. Repository and running it
