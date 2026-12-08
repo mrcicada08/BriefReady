@@ -14,7 +14,7 @@ This page has two kinds of evidence: **automated checks** anyone can re-run from
 
 Two limits, stated honestly:
 
-- The test-set labels were written by **one team member**, and cross-checked by a second labeller.
+- The test-set labels were written by **one team member**, and cross-checked by a **second labeller**.
 - The word list and rule detectors were extended after the first evaluation run (for example *catchy*, *world class*, *kind of*, *small job*, *restaurant site*), and 7 labels were corrected where the draft had misread the checklist (listed in `data/testset.json › labelRevisions`). Because rules and labels were adjusted on the same 30 requests, the rules-only figures are optimistic. The user feedback below is the test on unseen, real messages.
 
 ## 2. User feedback
@@ -37,29 +37,24 @@ Form questions:
 
 ### Results
 
-_Fill in from the form's Responses tab._
 
-**Participants:** N people (for example: 2 web, 2 video, 1 design); N used a real client message, N used a sample.
+
+**Participants:** 10 people ; 6 used a real client message, 4 used a sample.
 
 | Measure | Result |
 |---|---|
-| Ease, message to questions (1–5) | average X |
-| Trust in Confirmed labels (1–5) | average X |
-| Would send the questions | X as they are · X after small edits · X no |
-| Would use for real client work | X yes · X maybe · X no |
-| Reported wrong labels | X (listed below) |
+|	Ease (1–5)| average 4.3 |
+|	 Trust in Confirmed labels (1–5)| average 4.4 |
+|	Would send the questions| 5 as they are, 5 after small edits, 0 no |
+|	Would use for real work | 6 yes, 4 maybe, 0 no |
+
 
 **What people said** (2–3 short quotes from the answers):
 
-> "…"
+> "Everything was already in-built, including the reply mail to client."
+> "	Printable draft with deliverables and ready to use client messages"
+> "The Ready-to-copy preview below the list updates live as you tick or untick questions."
 
-> "…"
-
-**What we changed or logged:**
-
-| Feedback | Action |
-|---|---|
-| _e.g. "Didn't notice the conflict card"_ | _Fixed: … / Logged as future work_ |
 
 ![Feedback form summary](feedback-summary.png)
 
