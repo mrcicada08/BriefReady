@@ -12,7 +12,7 @@ Every change below comes from a review of the earlier code (commit `17bc8b0`). E
 | Client questions came straight from the model, ordered by the model's own priority. Off-topic questions ("dark mode?") and questions about confirmed items got through. | Questions are built in code: one per conflict and per open checklist item, ranked by checklist weight, capped at 7. The model may only supply wording for an item that is still open. | `buildQuestions` in `server/verifier.ts` |
 | The model's project title was shown unchecked. | Titles with details not in the request are replaced. | test *drops an invented project title* |
 
-## 2. Fallback mode was wrong, not just limited
+## 2. Fallback mode was wrong and limited
 
 | Problem | Change |
 |---|---|
