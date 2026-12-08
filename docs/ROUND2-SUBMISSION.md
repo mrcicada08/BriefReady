@@ -56,6 +56,15 @@ What changed since the first version is listed in [`CHANGES.md`](CHANGES.md).
 
 ### The three improvements
 
+**1.Budget and effort estimator**
+Once the brief is reviewed, the freelancer turns it into a quote. Each confirmed deliverable gets an hours range (BriefReady suggests starting ranges per project type, clearly labelled as the freelancer's estimate); the freelancer adds their rate, and BriefReady adds a risk buffer for every Unclear or Missing item. The result is a low–high cost and time range, compared against the client's stated budget, e.g. "the client's ₹15,000 covers about 60% of your low estimate". It can be copied into a quote. For the user, this closes the gap between "what is the client asking?" and "what should I charge?", with evidence for negotiating. Estimates are always tagged as the freelancer's, never shown as the client's words.
+
+**2. Follow-up mode** 
+The freelancer pastes the client's reply to our questions. BriefReady matches each answer to the open items and moves them from Missing or Unclear to Confirmed, quoting the reply as evidence with the same verification rules. It updates the brief, flags any new conflict with the original request, and drafts follow-up questions only for what is still open. For the user, BriefReady covers the whole scoping conversation (request → questions → reply → final brief) instead of stopping after the first message, and every final line is traceable to something the client wrote.
+
+**3. Deadline planner with calendar export**
+From the confirmed deadline, review rounds and effort estimate, BriefReady proposes milestones (start, first draft, each review round, final handover), which the freelancer can adjust. All milestones can be exported as an .ics file that opens in Google, Apple or Outlook calendar, with no sign-in needed and nothing stored on our server. For the user, this answers "can I actually take this on, and when will each part be due?" before they commit.
+
 The Round 1 plan listed three "if time allows" improvements. All three are in the build:
 
 1. **Click-to-highlight** between the audit and the original text, in both directions.
