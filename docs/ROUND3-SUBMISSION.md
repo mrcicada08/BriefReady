@@ -1,16 +1,8 @@
 # BriefReady: Round 3 submission
 
-Round 3 asked for two things: fix the bugs and unfinished parts listed in our Round 2 build report, and deliver the three improvements we proposed. This page maps each judging criterion to where the evidence is.
-
+Round 3 asked for two things: fix the bugs and unfinished parts listed in our Round 2 build report, and deliver the three improvements we proposed. 
 **Live demo:** https://briefready-nch2.onrender.com/ · **Repository:** https://github.com/mrcicada08/BriefReady
 
-| Criterion | Points | Where to look |
-|---|---|---|
-| Completeness | 25 | Section 1 (every Round 2 bug, with its fix and test) and Section 2 |
-| The three improvements delivered | 20 | Section 2 |
-| Reliability under normal use | 20 | Section 3 |
-| Usability and real-world fit | 20 | Section 4 |
-| Documentation and roadmap | 15 | Section 5, [`ROADMAP.md`](ROADMAP.md), [`CHANGES.md`](CHANGES.md) |
 
 ## 1. Round 2 known bugs: what we did
 
