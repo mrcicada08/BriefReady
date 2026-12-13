@@ -6,7 +6,7 @@ BriefReady's goal is that a freelancer never quotes on a guess. Round 3 closed t
 
 | Limit | Why it matters | Plan |
 |---|---|---|
-| The rules read English, plus six common Hinglish phrases | Many Indian freelancers get messages in Hinglish or Hindi. With a model, these are handled; without one, most are missed. | Add a Hinglish vague-word list built from real messages testers share, then Hindi in Devanagari, then Tamil. |
+| The rules read English, plus six common Hinglish phrases | Many Indian freelancers get messages in Hinglish or Hindi. With a model, these are handled; without one, most are missed. | Add a Hinglish vague-word list built from real messages testers share, then Hindi in Devanagari. |
 | The live model has not been measured on the 30-request set | The Round 2 live run fell back for every request. | Run `npm run eval -- --mode live` on a working key before submission; publish the result whether good or bad. |
 | The OpenAI backup and thinking level are tested only with mocks | We have no OpenAI key. | Test with a real key when one is available, or remove the backup if it is never used. |
 | The rate limit is per server instance | Fine for one instance; would be too loose with several. | Move to a shared store (for example Redis) when we run more than one instance. |
