@@ -75,5 +75,4 @@ flowchart LR
 - Rules read English plus six common Hinglish phrases; more languages are on the roadmap.
 - Rule detectors are conservative and can miss implied requirements, so the request stays on screen.
 - The rate limiter is per server instance and resets on restart.
-- The live-model accuracy run must be done by the team with an API key (`npm run eval -- --mode live`).
 - See [`ROADMAP.md`](ROADMAP.md) for everything still open.
