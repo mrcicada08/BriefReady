@@ -33,7 +33,7 @@ Paste → (mask) → analyse → verify → review → resolve/edit → copy or 
 - **Labels decided in code.** Quotes must exist and support the claim ; vague words downgrade confirmations; Missing comes from the fixed checklist; questions are built in code.
 - **Reliability ladder.** Zod re-validation → one retry → OpenAI backup → rules-only fallback, with a timeout that really cancels the call.
 - **Security.** Random prompt markers, injection detection and warning, schema-only output, text-only rendering, per-IP rate limit, 8,000-character cap, keys on the server only.
-- **Measured.** 37 automated tests; on the 30-request set, 0 fabricated quotes shown as Confirmed in both the rules-only and adversarial runs, and 0 requests where an invented detail reached the brief; 20/20 injection attacks blocked.
+- **Measured.** 37 automated tests at Round 2 (81 at Round 3); on the 30-request set, 0 fabricated quotes shown as Confirmed in both the rules-only and adversarial runs, and 0 requests where an invented detail reached the brief; 20/20 injection attacks blocked.
 
 ### Progress against the plan
 

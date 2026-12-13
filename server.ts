@@ -3,7 +3,9 @@ import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { MAX_REQUEST_CHARS, type ProjectType } from './src/types/brief.ts';
-import { analyzeRequestWithModel, isAnyModelConfigured, safeErrorDetail, testModelConnection } from './server/gemini.ts';
+import { analyzeRequestWithModel, followUpWithModel, isAnyModelConfigured, safeErrorDetail, testModelConnection } from './server/gemini.ts';
+import { buildFollowUp } from './server/followup.ts';
+import { z } from 'zod';
 import { buildDeterministicFallbackAnalysis, buildVerifiedAnalysis } from './server/verifier.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -61,10 +63,16 @@ function classifyErrorForUser(err: unknown): { errorType: string; userMessage: s
         'Gemini API authentication failed. Please check the API key in Settings > Secrets.',
     };
   }
+  if (raw.includes('UNAVAILABLE') || raw.includes('overloaded') || /\b503\b/.test(raw)) {
+    return {
+      errorType: 'model_busy',
+      userMessage: 'Gemini is busy right now (it retried once). Try again in a minute.',
+    };
+  }
   if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
     return {
       errorType: 'quota_or_rate_limit',
-      userMessage: 'Gemini API quota or rate limit was reached.',
+      userMessage: 'Gemini API quota or rate limit was reached (it retried once). Free-tier keys allow only a few requests per minute.',
     };
   }
   if (raw.includes('timed out')) {
@@ -171,6 +179,59 @@ async function handleAnalyse(req: Request, res: Response): Promise<void> {
   }
 }
 
+// Follow-up mode: the client's reply to our questions.
+const FollowUpBody = z.object({
+  projectType: z.enum(['website', 'app', 'video', 'other']),
+  replyText: z.string().trim().min(1, 'Paste the client’s reply first.').max(MAX_REQUEST_CHARS, `Replies are limited to ${MAX_REQUEST_CHARS} characters.`),
+  items: z
+    .array(
+      z.object({
+        checklistKey: z.string().max(60),
+        label: z.string().max(200),
+        status: z.enum(['confirmed', 'unclear', 'missing', 'resolved']),
+        quote: z.string().max(2000).nullable(),
+        summary: z.string().max(2000),
+      }),
+    )
+    .max(20),
+  questions: z.array(z.object({ checklistKey: z.string().max(60).nullable(), question: z.string().max(600) })).max(20),
+  openConflicts: z
+    .array(z.object({ checklistKey: z.string().max(60), quoteA: z.string().max(2000), quoteB: z.string().max(2000), reason: z.string().max(600) }))
+    .max(20)
+    .optional(),
+});
+
+async function handleFollowUp(req: Request, res: Response): Promise<void> {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(rate.retryAfterSec));
+    res.status(429).json({ error: `Too many requests from this IP. Please wait ${rate.retryAfterSec} seconds and try again.` });
+    return;
+  }
+  const parsed = FollowUpBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid follow-up request.' });
+    return;
+  }
+  const input = parsed.data;
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (!isAnyModelConfigured()) {
+    res.json(buildFollowUp(input, null, { fallbackNotice: 'AI analysis is not configured on this server.' }));
+    return;
+  }
+  try {
+    const { value, model } = await followUpWithModel(input);
+    console.log(JSON.stringify({ event: 'followup', inputLength: input.replyText.length, projectType: input.projectType, model }));
+    res.json(buildFollowUp(input, value, { modelName: model }));
+  } catch (err) {
+    const { errorType, userMessage } = classifyErrorForUser(err);
+    console.error(JSON.stringify({ event: 'followup_fallback', inputLength: input.replyText.length, projectType: input.projectType, errorType, detail: safeErrorDetail(err) }));
+    res.json(buildFollowUp(input, null, { fallbackNotice: userMessage }));
+  }
+}
+
 const IS_PRODUCTION = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 
 export async function createApp({ withFrontend = true } = {}) {
@@ -204,6 +265,7 @@ export async function createApp({ withFrontend = true } = {}) {
   // Support both /api/analyse (Round 1 Plan spelling) and /api/analyze
   app.post('/api/analyse', handleAnalyse);
   app.post('/api/analyze', handleAnalyse);
+  app.post('/api/followup', handleFollowUp);
 
   if (!withFrontend) return app;
 

@@ -4,6 +4,7 @@ import {
   MAX_REQUEST_CHARS,
   PROJECT_TYPE_LABELS,
   type AuditItem,
+  type ClientReply,
   type ContradictionItem,
   type ProjectType,
   type TextSpan,
@@ -96,6 +97,25 @@ function buildAnnotatedSegments(
     }
   }
 
+  // Repeated phrases: highlight every other occurrence too, at lowest priority.
+  // (Round 2 known bug: only the first occurrence was highlighted.)
+  const lower = source.toLowerCase();
+  for (const cand of [...candidates]) {
+    const phrase = lower.slice(cand.start, cand.end);
+    if (phrase.trim().length < 3) continue;
+    let from = 0;
+    for (;;) {
+      const at = lower.indexOf(phrase, from);
+      if (at === -1) break;
+      from = at + phrase.length;
+      if (at === cand.start) continue;
+      const wordStart = at === 0 || !/[a-z0-9]/i.test(lower[at - 1]);
+      const wordEnd = from >= lower.length || !/[a-z0-9]/i.test(lower[from]);
+      if (!wordStart || !wordEnd) continue;
+      candidates.push({ ...cand, start: at, end: from, priority: 5, label: `${cand.label} (repeated)` });
+    }
+  }
+
   injectionSpans.forEach((span, i) => {
     candidates.push({
       start: Math.max(0, span.start),
@@ -168,8 +188,12 @@ interface OriginalRequestPaneProps {
   contradictions: ContradictionItem[];
   injectionSpans?: TextSpan[];
   activeHighlightSpan: TextSpan | null;
-  onClickAnnotatedSpan: (refId: string, span: TextSpan) => void;
+  /** Which text the active highlight belongs to: the request (null) or a reply id. */
+  activeHighlightSource?: string | null;
+  onClickAnnotatedSpan: (refId: string, span: TextSpan, source?: string | null) => void;
   analyzedSourceText: string | null;
+  /** Follow-up mode: client replies shown under the request, with their own highlights. */
+  replies?: ClientReply[];
   samplesSectionRef?: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -199,6 +223,8 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
   activeHighlightSpan,
   onClickAnnotatedSpan,
   analyzedSourceText,
+  activeHighlightSource = null,
+  replies = [],
   samplesSectionRef,
 }) => {
   const activeMarkRef = useRef<HTMLButtonElement | null>(null);
@@ -209,17 +235,90 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
 
   const showAnnotated = hasAnalysis && !isEditingRaw && analyzedSourceText !== null;
 
+  // Highlights for the original request: only evidence that comes from the request itself.
+  const forSource = (src: string | null) => ({
+    items: auditItems.filter((i) => (i.quoteSource ?? null) === src),
+    vague: vagueTerms.filter((v) => (v.source ?? null) === src),
+    conflicts: contradictions.map((c) => ({
+      ...c,
+      spanA: (c.sourceA ?? null) === src ? c.spanA : null,
+      spanB: (c.sourceB ?? null) === src ? c.spanB : null,
+    })),
+  });
+
   const segments = useMemo(() => {
     if (!showAnnotated || !analyzedSourceText) return [];
+    const f = forSource(null);
     return buildAnnotatedSegments(
       analyzedSourceText,
-      auditItems,
-      vagueTerms,
-      contradictions,
-      activeHighlightSpan,
+      f.items,
+      f.vague,
+      f.conflicts,
+      activeHighlightSource ? null : activeHighlightSpan,
       injectionSpans,
     );
-  }, [showAnnotated, analyzedSourceText, auditItems, vagueTerms, contradictions, activeHighlightSpan, injectionSpans]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAnnotated, analyzedSourceText, auditItems, vagueTerms, contradictions, activeHighlightSpan, activeHighlightSource, injectionSpans]);
+
+  const replySegments = useMemo(() => {
+    if (!showAnnotated) return [];
+    return replies.map((r) => {
+      const f = forSource(r.id);
+      return {
+        reply: r,
+        segments: buildAnnotatedSegments(r.text, f.items, f.vague, f.conflicts, activeHighlightSource === r.id ? activeHighlightSpan : null, r.injectionSpans),
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAnnotated, replies, auditItems, vagueTerms, contradictions, activeHighlightSpan, activeHighlightSource]);
+
+  const renderSegments = (text: string, segs: HighlightSegment[], active: TextSpan | null, source: string | null) => {
+    return segs.map((seg, i) => {
+                const slice = text.slice(seg.start, seg.end);
+                if (seg.kind === 'plain') {
+                  return <React.Fragment key={i}>{slice}</React.Fragment>;
+                }
+                if (seg.kind === 'injection') {
+                  return (
+                    <span
+                      key={`inj-${i}`}
+                      title={seg.label}
+                      className="text-[#991B1B] line-through decoration-[#991B1B]/70"
+                    >
+                      {slice}
+                    </span>
+                  );
+                }
+
+                const isActive =
+                  active !== null &&
+                  active.start === seg.start &&
+                  active.end === seg.end;
+
+                const highlightClasses =
+                  seg.kind === 'confirmed'
+                    ? 'bg-[#E7F4EC] text-[#14532D] underline decoration-[#14532D]/50 decoration-1 underline-offset-4 hover:bg-[#D5ECDD]'
+                    : 'bg-[#FDF3D7] text-[#92400E] underline decoration-[#92400E]/60 decoration-1 underline-offset-4 hover:bg-[#FBE6B2]';
+
+                return (
+                  <button
+                    key={`${seg.start}-${seg.end}-${i}`}
+                    ref={isActive ? activeMarkRef : undefined}
+                    type="button"
+                    title={seg.label ? `${seg.label} — click to inspect` : 'Click to inspect'}
+                    onClick={() =>
+                      seg.refId &&
+                      onClickAnnotatedSpan(seg.refId, { start: seg.start, end: seg.end }, source)
+                    }
+                    className={`inline rounded-xs px-0.5 text-left font-normal transition-colors cursor-pointer ${highlightClasses} ${
+                      isActive ? 'quote-active-ring' : ''
+                    }`}
+                  >
+                    {slice}
+                  </button>
+                );
+              });
+  };
 
   useEffect(() => {
     if (activeHighlightSpan && activeMarkRef.current) {
@@ -324,51 +423,7 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
         {showAnnotated ? (
           <div>
             <div className="max-h-[440px] overflow-y-auto whitespace-pre-wrap break-words font-sans text-[15px] leading-[1.75] text-[#1C1917] border border-[#E5DFD3] bg-[#FBF9F5] p-4">
-              {segments.map((seg, i) => {
-                const slice = analyzedSourceText!.slice(seg.start, seg.end);
-                if (seg.kind === 'plain') {
-                  return <React.Fragment key={i}>{slice}</React.Fragment>;
-                }
-                if (seg.kind === 'injection') {
-                  return (
-                    <span
-                      key={`inj-${i}`}
-                      title={seg.label}
-                      className="text-[#991B1B] line-through decoration-[#991B1B]/70"
-                    >
-                      {slice}
-                    </span>
-                  );
-                }
-
-                const isActive =
-                  activeHighlightSpan !== null &&
-                  activeHighlightSpan.start === seg.start &&
-                  activeHighlightSpan.end === seg.end;
-
-                const highlightClasses =
-                  seg.kind === 'confirmed'
-                    ? 'bg-[#E7F4EC] text-[#14532D] underline decoration-[#14532D]/50 decoration-1 underline-offset-4 hover:bg-[#D5ECDD]'
-                    : 'bg-[#FDF3D7] text-[#92400E] underline decoration-[#92400E]/60 decoration-1 underline-offset-4 hover:bg-[#FBE6B2]';
-
-                return (
-                  <button
-                    key={`${seg.start}-${seg.end}-${i}`}
-                    ref={isActive ? activeMarkRef : undefined}
-                    type="button"
-                    title={seg.label ? `${seg.label} — click to inspect` : 'Click to inspect'}
-                    onClick={() =>
-                      seg.refId &&
-                      onClickAnnotatedSpan(seg.refId, { start: seg.start, end: seg.end })
-                    }
-                    className={`inline rounded-xs px-0.5 text-left font-normal transition-colors cursor-pointer ${highlightClasses} ${
-                      isActive ? 'quote-active-ring' : ''
-                    }`}
-                  >
-                    {slice}
-                  </button>
-                );
-              })}
+              {renderSegments(analyzedSourceText!, segments, activeHighlightSource ? null : activeHighlightSpan, null)}
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
@@ -393,6 +448,20 @@ export const OriginalRequestPane: React.FC<OriginalRequestPaneProps> = ({
                 {analyzedSourceText!.length.toLocaleString()} chars
               </span>
             </div>
+            {replySegments.map(({ reply, segments: rs }) => (
+              <div key={reply.id} className="mt-5" id={`reply-block-${reply.id}`}>
+                <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[#1C1917]">Client reply {reply.number}</h3>
+                  <span className="text-[11px] text-[#57534E]">
+                    {new Date(reply.receivedAt).toLocaleDateString()} ·{' '}
+                    {reply.analysisMode === 'ai' ? 'checked with AI + rules' : 'checked with word-list rules'}
+                  </span>
+                </div>
+                <div className="max-h-[300px] overflow-y-auto whitespace-pre-wrap break-words font-sans text-[15px] leading-[1.75] text-[#1C1917] border border-[#E5DFD3] border-l-4 border-l-[#1E3A8A] bg-[#FBF9F5] p-4">
+                  {renderSegments(reply.text, rs, activeHighlightSource === reply.id ? activeHighlightSpan : null, reply.id)}
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           <div>

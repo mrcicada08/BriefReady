@@ -216,7 +216,7 @@ export function runVagueTermSweep(
 }
 
 /** Checklist keys affected by any word-list term found inside a piece of text. */
-function affectsForText(text: string): string[] {
+export function affectsForText(text: string): string[] {
   const keys = new Set<string>();
   for (const rule of FREELANCE_VAGUE_TERM_RULES) {
     if (new RegExp(rule.pattern.source, rule.pattern.flags.replace('g', '')).test(text)) {
@@ -277,17 +277,31 @@ interface Grounded {
  * the quote lacks, and no more than a little wording that appears nowhere in `reference`.
  * Otherwise the line is replaced by the client's own words.
  */
-function groundLine(line: string, quote: string, reference: string, maxNovel: number): Grounded {
+export function groundLine(line: string, quote: string, reference: string, maxNovel: number, factsFrom: string = quote): Grounded {
   const clean = line.trim();
   if (!clean) return { text: quote, rewritten: false };
   const novel = novelWords(clean, reference);
-  if (hasUnsupportedFacts(clean, quote) || novel.length > maxNovel) {
+  if (hasUnsupportedFacts(clean, factsFrom) || novel.length > maxNovel) {
     return { text: capitalise(quote), rewritten: true };
   }
   return { text: clean, rewritten: false };
 }
 
-function capitalise(t: string): string {
+/**
+ * The sentence (or line) around a quote. Numbers, dates and weekdays in a summary may come
+ * from this sentence, not only from the quote itself: they are still the client's words.
+ * (Round 2 known bug: "Launch Friday, 15 March" was rejected for the quote "by 15 March".)
+ */
+export function sentenceAround(source: string, span: TextSpan): string {
+  const before = source.slice(0, span.start);
+  const startCut = Math.max(before.lastIndexOf('.'), before.lastIndexOf('!'), before.lastIndexOf('?'), before.lastIndexOf('\n'));
+  const after = source.slice(span.end);
+  const ends = ['.', '!', '?', '\n'].map((c) => after.indexOf(c)).filter((i) => i >= 0);
+  const endCut = ends.length ? span.end + Math.min(...ends) : source.length;
+  return source.slice(startCut + 1, endCut);
+}
+
+export function capitalise(t: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
@@ -472,7 +486,7 @@ export function buildAnalysis(
       return;
     }
     const nearby = sourceText.slice(Math.max(0, span.start - 60), span.end + 60);
-    const grounded = groundLine(extra.summary || extra.label, verbatimQuote, nearby, 2);
+    const grounded = groundLine(extra.summary || extra.label, verbatimQuote, nearby, 2, sentenceAround(sourceText, span));
     if (grounded.rewritten) stats.summariesRewritten++;
     const contradictionHit = contradictions.find((c) => spansOverlap(c.spanA, span) || spansOverlap(c.spanB, span));
     const vagueHit = vagueTerms.find((v) => spansOverlap(v.span, span));
@@ -644,7 +658,7 @@ function decideChecklistItem(
       reason = match.reason?.trim() || null;
       // The summary is checked against the quote and the words just around it.
       const nearby = sourceText.slice(Math.max(0, found.start - 60), found.end + 60);
-      const grounded = groundLine(match.summary || quote, quote, nearby, 2);
+      const grounded = groundLine(match.summary || quote, quote, nearby, 2, sentenceAround(sourceText, found));
       summary = grounded.text;
       if (grounded.rewritten) {
         stats.summariesRewritten++;
@@ -761,7 +775,7 @@ function priorityForWeight(weight: number): QuestionPriority {
   return weight >= 9 ? 'high' : weight >= 7 ? 'medium' : 'low';
 }
 
-function buildQuestions(
+export function buildQuestions(
   checklist: ScopingChecklistSpec[],
   auditItems: AuditItem[],
   vagueTerms: VagueTermFlag[],
@@ -778,7 +792,7 @@ function buildQuestions(
   for (const q of raw?.clientQuestions ?? []) {
     const key = q.checklistKey?.trim();
     if (!key || !statusByKey.has(key) || modelWording.has(key)) continue;
-    if (statusByKey.get(key) === 'confirmed') continue;
+    if (statusByKey.get(key) === 'confirmed' || statusByKey.get(key) === 'resolved') continue;
     const text = q.question?.trim();
     if (text && text.endsWith('?') && text.length <= 320) modelWording.set(key, text);
   }
@@ -799,7 +813,7 @@ function buildQuestions(
   const ordered = checklist.map((spec, i) => ({ spec, i })).sort((a, b) => b.spec.priorityWeight - a.spec.priorityWeight || a.i - b.i);
   for (const { spec } of ordered) {
     const item = auditItems.find((a) => a.checklistKey === spec.key);
-    if (!item || item.status === 'confirmed' || coveredKeys.has(spec.key)) continue;
+    if (!item || item.status === 'confirmed' || item.status === 'resolved' || coveredKeys.has(spec.key)) continue;
     coveredKeys.add(spec.key);
     const flag = item.status === 'unclear' ? vagueTerms.find((v) => (v.affects ?? [])[0] === spec.key && !usedFlags.has(v.id) && v.suggestedQuestion) : undefined;
     if (flag) usedFlags.add(flag.id);

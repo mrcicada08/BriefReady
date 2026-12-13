@@ -16,7 +16,7 @@ interface ScopeAuditTabProps {
   vagueTerms: VagueTermFlag[];
   contradictions: ContradictionItem[];
   focusedRefId: string | null;
-  onHighlightSpan: (span: TextSpan, refId: string) => void;
+  onHighlightSpan: (span: TextSpan, refId: string, source?: string | null) => void;
   onResolveItem: (itemId: string, answerText: string, addToChecklist: boolean) => void;
   onUnresolveItem: (itemId: string) => void;
   analysisMode?: 'ai' | 'fallback';
@@ -33,7 +33,14 @@ const STATUS_DISPLAY: Record<RequirementStatus, { label: string; textClass: stri
 };
 
 // Notes that explain what code changed are informational, not errors.
-const INFO_NOTES = new Set(['found by word-list rule', "summary replaced with the client's words"]);
+const INFO_NOTE_LIST = ['found by word-list rule', "summary replaced with the client's words", 'answer to question'];
+const INFO_NOTES = { has: (note: string) => INFO_NOTE_LIST.some((n) => note.startsWith(n)) };
+
+/** "Client text" for the original request, "Client reply 2" for follow-up evidence. */
+function sourceLabel(source?: string | null): string {
+  const m = source?.match(/^reply-(\d+)$/);
+  return m ? `Client reply ${m[1]}` : 'Client text';
+}
 
 export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
   auditItems,
@@ -149,7 +156,11 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
               Conflicting Statements Detected
             </h3>
             <span className="text-xs font-semibold text-[#92400E]">
-              Unclear · {contradictions.length} conflict{contradictions.length === 1 ? '' : 's'}
+              {(() => {
+                const open = contradictions.filter((c) => !c.settledByReply).length;
+                const settled = contradictions.length - open;
+                return `${open > 0 ? `Unclear · ${open} open` : 'All settled'}${settled > 0 ? ` · ${settled} settled by a reply` : ''}`;
+              })()}
             </span>
           </div>
           <div className="mt-3 divide-y divide-[#E5DFD3] border-t border-[#E5DFD3]">
@@ -159,32 +170,37 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                 <div
                   key={c.id}
                   id={`audit-item-${c.id}`}
-                  className={`py-3 ${isFocused ? 'bg-[#FDF3D7] px-2 -mx-2' : ''}`}
+                  className={`py-3 ${isFocused ? 'bg-[#FDF3D7] px-2 -mx-2' : ''} ${c.settledByReply ? 'opacity-70' : ''}`}
                 >
                   <p className="text-xs font-semibold text-[#1C1917]">{c.topic}</p>
                   <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <button
                       type="button"
-                      onClick={() => c.spanA && onHighlightSpan(c.spanA, c.id)}
+                      onClick={() => c.spanA && onHighlightSpan(c.spanA, c.id, c.sourceA ?? null)}
                       className="border border-[#E5DFD3] bg-white p-2.5 text-left font-mono text-xs text-[#92400E] transition-colors hover:border-[#1E3A8A] cursor-pointer"
                     >
                       <span className="block font-sans text-[11px] font-medium text-[#57534E]">
-                        Phrase 1 · Client text
+                        Phrase 1 · {sourceLabel(c.sourceA)}
                       </span>
                       <span className="mt-1 block">&ldquo;{c.quoteA}&rdquo;</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => c.spanB && onHighlightSpan(c.spanB, c.id)}
+                      onClick={() => c.spanB && onHighlightSpan(c.spanB, c.id, c.sourceB ?? null)}
                       className="border border-[#E5DFD3] bg-white p-2.5 text-left font-mono text-xs text-[#92400E] transition-colors hover:border-[#1E3A8A] cursor-pointer"
                     >
                       <span className="block font-sans text-[11px] font-medium text-[#57534E]">
-                        Phrase 2 · Client text
+                        Phrase 2 · {sourceLabel(c.sourceB)}
                       </span>
                       <span className="mt-1 block">&ldquo;{c.quoteB}&rdquo;</span>
                     </button>
                   </div>
                   <p className="mt-2 text-xs text-[#57534E]">{c.reason}</p>
+                  {c.settledByReply && (
+                    <p className="mt-1.5 text-xs font-medium text-[#166534]">
+                      Settled by {sourceLabel(c.settledByReply.source)}: &ldquo;{c.settledByReply.quote}&rdquo;
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -228,7 +244,7 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                         isUserResolved ? 'font-semibold text-[#1E3A8A]' : 'text-[#57534E]'
                       }
                     >
-                      {ORIGIN_LABELS[item.origin]}
+                      {item.quoteSource ? sourceLabel(item.quoteSource) : ORIGIN_LABELS[item.origin]}
                     </span>
                     {item.verificationNote && (
                       <>
@@ -287,7 +303,7 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                   <div className="mt-2">
                     <button
                       type="button"
-                      onClick={() => item.quoteSpan && onHighlightSpan(item.quoteSpan, item.id)}
+                      onClick={() => item.quoteSpan && onHighlightSpan(item.quoteSpan, item.id, item.quoteSource ?? null)}
                       className="inline-flex items-baseline gap-1.5 text-left font-mono text-xs text-[#57534E] transition-colors hover:text-[#1E3A8A] cursor-pointer"
                     >
                       <CornerDownRight
@@ -390,12 +406,15 @@ export const ScopeAuditTab: React.FC<ScopeAuditTabProps> = ({
                   <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                     <button
                       type="button"
-                      onClick={() => vt.span && onHighlightSpan(vt.span, vt.id)}
+                      onClick={() => vt.span && onHighlightSpan(vt.span, vt.id, vt.source ?? null)}
                       className="font-mono text-xs font-medium text-[#92400E] underline decoration-[#92400E]/40 underline-offset-4 hover:text-[#1E3A8A] text-left shrink-0 cursor-pointer"
                     >
                       &ldquo;{vt.quote}&rdquo;
                     </button>
-                    <span className="text-sm text-[#1C1917]/90 sm:text-right">{vt.reason}</span>
+                    <span className="text-sm text-[#1C1917]/90 sm:text-right">
+                      {vt.source && <span className="mr-1.5 text-xs font-medium text-[#1E3A8A]">{sourceLabel(vt.source)}:</span>}
+                      {vt.reason}
+                    </span>
                   </div>
                   {vt.suggestedQuestion && (
                     <p className="mt-1 text-xs text-[#57534E]">

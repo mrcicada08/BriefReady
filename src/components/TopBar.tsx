@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type WorkspaceTab = 'audit' | 'brief' | 'questions';
+export type WorkspaceTab = 'audit' | 'brief' | 'questions' | 'estimate' | 'schedule';
 
 interface TopBarProps {
   hasAnalysis: boolean;

@@ -37,6 +37,29 @@ One function, `buildAnalysis` in `server/verifier.ts`, produces every result. Wi
 | 7. Brief and deliverables | `verifier.ts` | Only Confirmed items fill the brief; everything else reads "To be confirmed". Deliverable lines must be supported by their own quote. |
 | 8. Questions | `verifier.ts › buildQuestions` | One per conflict and per open item, ranked by checklist weight, max 7. Model wording used only for open items. |
 
+## Round 3: follow-up, estimate and schedule
+
+```mermaid
+flowchart LR
+  Q[Questions sent] --> RP[Client reply pasted<br/>optional masking]
+  RP --> F[POST /api/followup]
+  F --> FM[Model proposes answers<br/>random-marker prompt]
+  FM --> FV[server/followup.ts<br/>same quote, grounding, relevance and injection checks<br/>numbered answers → numbered questions<br/>rule detectors · conflict rules]
+  F -. no model .-> FV
+  FV --> MG[src/utils/followup.ts<br/>merge into brief · keep user edits]
+  MG --> E[Estimate<br/>src/utils/estimate.ts]
+  MG --> S[Schedule<br/>src/utils/schedule.ts]
+  E --> S
+  S --> ICS[.ics file / Google Calendar link<br/>built in the browser]
+```
+
+| Part | Code | Decision |
+|---|---|---|
+| Follow-up | `server/followup.ts`, `src/utils/followup.ts` | The reply is a second source. Each item records which source its quote is from (`quoteSource: reply-N`), so highlights land in the right text. A new value that differs from an earlier confirmed one becomes a conflict, never a silent overwrite. |
+| Estimate | `src/utils/estimate.ts` | Runs in the browser; no AI. Lines come only from Confirmed items, with quantities read from the client's words; the buffer comes from open items. Every number is the freelancer's, and is labelled so. |
+| Schedule | `src/utils/schedule.ts` | Runs in the browser. Dates are plain calendar dates (no time zones), working days skip weekends unless switched on, and the .ics file follows RFC 5545 (CRLF, folded lines, escaped text, all-day events, reminders). |
+| Model calls | `server/gemini.ts › generateJson` | One ladder for both analysis and follow-up: Gemini → retry if malformed → wait once if busy (429/503) → OpenAI → rules. A fake client can be plugged in for tests. |
+
 ## Main technical decisions
 
 1. **The model proposes; code decides.** Our Round 1 test showed chatbots invent 5–8 details per brief. Here, a quote must exist *and* support the claim, or the claim is not counted. The adversarial evaluation (a mock model inventing details for all 30 requests) ends with 0 invented details in any brief.
@@ -49,7 +72,8 @@ One function, `buildAnalysis` in `server/verifier.ts`, produces every result. Wi
 
 ## Known limits
 
-- Rules read English only; Hindi/Hinglish is future scope.
+- Rules read English plus six common Hinglish phrases; more languages are on the roadmap.
 - Rule detectors are conservative and can miss implied requirements, so the request stays on screen.
 - The rate limiter is per server instance and resets on restart.
 - The live-model accuracy run must be done by the team with an API key (`npm run eval -- --mode live`).
+- See [`ROADMAP.md`](ROADMAP.md) for everything still open.

@@ -21,3 +21,10 @@
 Extra: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `x-powered-by` disabled, `Cache-Control: no-store` on results.
 
 `
+
+## Round 3 additions
+
+- **Client replies** (follow-up mode) are treated exactly like requests: optional masking in the browser (existing placeholders are reused), random prompt markers, injection detection, the same size cap and rate limit, and no logging of the text.
+- **Estimate and schedule** are computed in the browser. Nothing about rates, dates or milestones is sent to our server.
+- **Calendar export** builds the `.ics` file in the browser. Google Calendar links send only the milestone title and date, and only when you click one.
+

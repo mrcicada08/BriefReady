@@ -24,6 +24,13 @@ No database, analytics or sign-in. Browser APIs: Clipboard, `window.print()`, `l
 
 ## Internal API
 
+`POST /api/followup`: the client's reply plus the items still open, earlier confirmed facts and the numbered questions that were sent. Returns verified answers, conflicts and new questions. Same rate limit, size cap and fallback as `/api/analyse`.
+
+`GET /api/health/model`: one tiny model call; shows whether the key, model and quota work (no client text is sent).
+
+Calendar export uses no external service: the `.ics` file is built in the browser (RFC 5545). Google Calendar links open Google's own "add event" page.
+
+
 `POST /api/analyse` (also `/api/analyze`)
 
 ```json

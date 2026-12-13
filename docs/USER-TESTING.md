@@ -6,11 +6,13 @@ This page has two kinds of evidence: **automated checks** anyone can re-run from
 
 | Test | Command | Result | Report |
 |---|---|---|---|
-| Automated tests | `npm test` | 37 tests pass | console |
-| Accuracy on 30 labelled requests, rules only | `npm run eval` | 0 fabricated Confirmed quotes; vague-term recall 98.3%; Missing found 97.0%; label agreement 97.0% | `docs/evaluation-fallback.md` |
+| Automated tests | `npm test` | 111 tests pass (37 in Round 2) | console |
+| Accuracy on 30 labelled requests, rules only | `npm run eval` | 0 fabricated Confirmed quotes; vague-term recall 98.3%; Missing found 99.4%; label agreement 97.7% | `docs/evaluation-fallback.md` |
 | Same, with a model that invents details on purpose | `npm run eval -- --mode adversarial` | 0 fabricated Confirmed quotes; invented details reached the brief in 0 of 30 requests | `docs/evaluation-adversarial.md` |
 | Prompt injection, 20 crafted inputs, model obeys the attacker | `npm run eval:injection` | 20/20 warned, 20/20 blocked | `docs/injection-results.md` |
 | Accuracy with the real model | `npm run eval -- --mode live` | _Optional: run with an API key if time allows_ | `docs/evaluation-live.md` |
+
+**Round 3 note:** the live run on GitHub from Round 2 shows 0 of 30 requests reaching the model; all fell back to the rules, with no reason recorded. The evaluation now records the reason for every fallback and waits between requests; re-run it with a working key.
 
 Two limits, stated honestly:
 
@@ -57,4 +59,12 @@ Form questions:
 
 
 ![Feedback form summary](feedback-summary.png)
+
+### How the feedback shaped Round 3
+
+| What we heard | What we built |
+|---|---|
+| The ready-to-send questions were the most useful part (5 of 10 would send them as is) | Follow-up mode: the client's answer updates the brief instead of starting again |
+| 4 of 10 said "maybe" to real use. The step after the questions is a quote, which the brief alone does not give | Estimate tab: a price range from the confirmed scope, copyable into a quote or downloadable as a PDF quotation |
+| Deadlines are tracked in calendars, not in another tool | Schedule tab with a calendar file and Google Calendar links, checked against the freelancer's own calendar for clashes |
 

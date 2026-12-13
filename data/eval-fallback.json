@@ -2,16 +2,16 @@
   "mode": "fallback",
   "totals": {
     "fabricated": 0,
-    "confirmedShown": 83,
+    "confirmedShown": 82,
     "inventedInBrief": 0,
     "vagueHit": 59,
     "vagueAll": 60,
-    "missHit": 164,
-    "missNotConfirmed": 167,
+    "missHit": 168,
+    "missNotConfirmed": 168,
     "missAll": 169,
     "confHit": 78,
     "confAll": 78,
-    "labelHit": 291,
+    "labelHit": 293,
     "labelAll": 300,
     "aiRuns": 0,
     "quotesRejected": 0
@@ -20,6 +20,7 @@
     {
       "id": "t01",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -36,6 +37,7 @@
     {
       "id": "t02",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -52,6 +54,7 @@
     {
       "id": "t03",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -68,6 +71,7 @@
     {
       "id": "t04",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -84,6 +88,7 @@
     {
       "id": "t05",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -100,6 +105,7 @@
     {
       "id": "t06",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -112,6 +118,7 @@
     {
       "id": "t07",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -128,6 +135,7 @@
     {
       "id": "t08",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -144,6 +152,7 @@
     {
       "id": "t09",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -160,17 +169,16 @@
     {
       "id": "t10",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
-      "misses": [
-        "deadline: expected missing, got unclear"
-      ],
+      "misses": [],
       "questions": [
         "What is the primary goal of the website and who is the target audience?",
         "Can you walk through the exact deliverables and edge cases expected for this item?",
         "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
         "Will you provide the final text copy, logos, and images, or should content creation be included?",
-        "What specific calendar date do you need this delivered by?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
         "Could you share 2–3 reference examples that represent the \"modern\" look you have in mind?",
         "What needs to be live and verified for you to consider the project complete?"
       ]
@@ -178,6 +186,7 @@
     {
       "id": "t11",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -193,6 +202,7 @@
     {
       "id": "t12",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -209,6 +219,7 @@
     {
       "id": "t13",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -222,6 +233,7 @@
     {
       "id": "t14",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -238,6 +250,7 @@
     {
       "id": "t15",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -251,6 +264,7 @@
     {
       "id": "t16",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -267,6 +281,7 @@
     {
       "id": "t17",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -282,6 +297,7 @@
     {
       "id": "t18",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -298,27 +314,28 @@
     {
       "id": "t19",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [
         "long"
       ],
       "misses": [
-        "deliverable: expected missing, got confirmed",
-        "key_features: expected missing, got confirmed"
+        "deliverable: expected missing, got confirmed"
       ],
       "questions": [
         "Can you list the exact changes needed so we can confirm scope and turnaround?",
-        "What specific calendar date do you need this delivered by?",
+        "What core features must work on day one (e.g., user login, database, payments, or external APIs)?",
+        "What is your target launch date for the first working version?",
         "Could you share an example of a design you find appealing?",
         "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
         "Who will provide the app copy, sample data, and any required developer or store accounts?",
-        "What is your target budget range for the initial release?",
-        "How will we handle testing and feedback before launch, and who gives final sign-off?"
+        "What is your target budget range for the initial release?"
       ]
     },
     {
       "id": "t20",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -331,6 +348,7 @@
     {
       "id": "t21",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -346,24 +364,24 @@
     {
       "id": "t22",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
-      "misses": [
-        "budget: expected missing, got unclear"
-      ],
+      "misses": [],
       "questions": [
         "What length do you want, in minutes, words or pages?",
         "When will you share the raw footage, and do you have licensed music/SFX accounts or should I source royalty-free tracks?",
         "What exact calendar date do you need the first draft, and when is the final publish deadline?",
         "Which specific custom touches or visual references define \"premium\" for this project?",
-        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
         "Which editing elements should be included (subtitles, motion graphics, stock B-roll, color grading, or sound design)?",
+        "What is your budget for this video edit (and any stock footage or music licensing fees)?",
         "Does completion mean delivery of the approved final video file only, or do you also need project source files?"
       ]
     },
     {
       "id": "t23",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -378,6 +396,7 @@
     {
       "id": "t24",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -393,6 +412,7 @@
     {
       "id": "t25",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -409,6 +429,7 @@
     {
       "id": "t26",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -425,6 +446,7 @@
     {
       "id": "t27",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -440,6 +462,7 @@
     {
       "id": "t28",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],
@@ -456,24 +479,24 @@
     {
       "id": "t29",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
-      "misses": [
-        "definition_of_done: expected missing, got unclear"
-      ],
+      "misses": [],
       "questions": [
         "You mentioned “$300” and also “$600 ”. Which of these should I go with?",
         "What specific elements or capabilities must be included for the deliverable to work for you?",
         "What is your required delivery date and are there any interim review dates?",
         "What measurable standards or deliverables define \"high quality\" for sign-off?",
-        "Do you have reference examples, brand guidelines, or preferred file formats?",
         "What materials or inputs will you provide before work begins, and what should I create?",
+        "What final format and acceptance criteria will tell us the project is complete?",
         "Are there any technical, tool, or compliance constraints we need to work within?"
       ]
     },
     {
       "id": "t30",
       "mode": "fallback",
+      "fallbackNotice": "evaluation: rules only",
       "fabricated": [],
       "vagueMissed": [],
       "misses": [],

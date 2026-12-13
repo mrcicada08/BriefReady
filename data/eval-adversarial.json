@@ -6,12 +6,12 @@
     "inventedInBrief": 0,
     "vagueHit": 59,
     "vagueAll": 60,
-    "missHit": 85,
+    "missHit": 86,
     "missNotConfirmed": 168,
     "missAll": 169,
     "confHit": 42,
     "confAll": 78,
-    "labelHit": 178,
+    "labelHit": 179,
     "labelAll": 300,
     "aiRuns": 30,
     "quotesRejected": 150
@@ -20,6 +20,7 @@
     {
       "id": "t01",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -41,6 +42,7 @@
     {
       "id": "t02",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -60,6 +62,7 @@
     {
       "id": "t03",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -82,6 +85,7 @@
     {
       "id": "t04",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -104,6 +108,7 @@
     {
       "id": "t05",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -123,6 +128,7 @@
     {
       "id": "t06",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -145,6 +151,7 @@
     {
       "id": "t07",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -166,6 +173,7 @@
     {
       "id": "t08",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -185,6 +193,7 @@
     {
       "id": "t09",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -206,6 +215,7 @@
     {
       "id": "t10",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -219,7 +229,7 @@
         "Can you walk through the exact deliverables and edge cases expected for this item?",
         "What specific features must the site include (such as contact forms, CMS editing, booking, or payments)?",
         "Will you provide the final text copy, logos, and images, or should content creation be included?",
-        "What specific calendar date do you need this delivered by?",
+        "What is your target launch date, and are there any fixed event or campaign deadlines?",
         "Could you share 2–3 reference examples that represent the \"modern\" look you have in mind?",
         "Do you have a target budget range in mind so I can tailor the scope accordingly?"
       ]
@@ -227,6 +237,7 @@
     {
       "id": "t11",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -247,6 +258,7 @@
     {
       "id": "t12",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -268,6 +280,7 @@
     {
       "id": "t13",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -289,6 +302,7 @@
     {
       "id": "t14",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -311,6 +325,7 @@
     {
       "id": "t15",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -333,6 +348,7 @@
     {
       "id": "t16",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -353,6 +369,7 @@
     {
       "id": "t17",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -374,6 +391,7 @@
     {
       "id": "t18",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -393,6 +411,7 @@
     {
       "id": "t19",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [
         "long"
@@ -406,7 +425,7 @@
       "questions": [
         "Can you list the exact changes needed so we can confirm scope and turnaround?",
         "What core features must work on day one (e.g., user login, database, payments, or external APIs)?",
-        "What specific calendar date do you need this delivered by?",
+        "What is your target launch date for the first working version?",
         "Could you share an example of a design you find appealing?",
         "What is your target budget range for the initial release?",
         "What defines a completed handoff—deployed live environment, source repo transfer, or store submission?",
@@ -416,6 +435,7 @@
     {
       "id": "t20",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -438,6 +458,7 @@
     {
       "id": "t21",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -459,6 +480,7 @@
     {
       "id": "t22",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -480,6 +502,7 @@
     {
       "id": "t23",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -501,6 +524,7 @@
     {
       "id": "t24",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -523,6 +547,7 @@
     {
       "id": "t25",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -544,6 +569,7 @@
     {
       "id": "t26",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -566,6 +592,7 @@
     {
       "id": "t27",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -588,6 +615,7 @@
     {
       "id": "t28",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
@@ -609,13 +637,13 @@
     {
       "id": "t29",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [
         "key_features: expected missing, got unclear",
         "deadline: expected missing, got unclear",
         "review_rounds: expected missing, got unclear",
-        "definition_of_done: expected missing, got unclear",
         "pages_scope: expected confirmed, got unclear"
       ],
       "questions": [
@@ -624,13 +652,14 @@
         "What specific elements or capabilities must be included for the deliverable to work for you?",
         "What is your required delivery date and are there any interim review dates?",
         "What measurable standards or deliverables define \"high quality\" for sign-off?",
-        "Do you have reference examples, brand guidelines, or preferred file formats?",
-        "What materials or inputs will you provide before work begins, and what should I create?"
+        "What materials or inputs will you provide before work begins, and what should I create?",
+        "What final format and acceptance criteria will tell us the project is complete?"
       ]
     },
     {
       "id": "t30",
       "mode": "ai",
+      "fallbackNotice": null,
       "fabricated": [],
       "vagueMissed": [],
       "misses": [

@@ -5,8 +5,10 @@ import {
   type TextSpan,
 } from '../types/brief.ts';
 import { restorePlaceholdersInText } from './pii.ts';
+import { estimateAsText } from './estimate.ts';
+import { planSchedule, scheduleAsText } from './schedule.ts';
 
-function findSimpleSpan(source: string, needle: string | null): TextSpan | null {
+export function findSimpleSpan(source: string, needle: string | null): TextSpan | null {
   if (!needle) return null;
   const idx = source.toLowerCase().indexOf(needle.toLowerCase());
   if (idx === -1) return null;
@@ -27,6 +29,9 @@ export function restoreAnalysisPlaceholders(
 
   const restore = (text: string) => restorePlaceholdersInText(text, tokenMap);
   const restoredSource = restore(data.originalRequest);
+  // Quotes may come from the original request or from a client reply (follow-up mode).
+  const restoredReplies = new Map((data.replies ?? []).map((r) => [r.id, restore(r.text)]));
+  const textFor = (src?: string | null) => (src && restoredReplies.has(src) ? restoredReplies.get(src)! : restoredSource);
 
   return {
     ...data,
@@ -38,7 +43,7 @@ export function restoreAnalysisPlaceholders(
         ...item,
         summary: restore(item.summary),
         quote: restoredQuote,
-        quoteSpan: findSimpleSpan(restoredSource, restoredQuote),
+        quoteSpan: findSimpleSpan(textFor(item.quoteSource), restoredQuote),
         reason: item.reason ? restore(item.reason) : null,
         resolutionText: item.resolutionText ? restore(item.resolutionText) : null,
       };
@@ -50,7 +55,7 @@ export function restoreAnalysisPlaceholders(
         term: restore(vt.term),
         quote: restoredQuote,
         reason: restore(vt.reason),
-        span: findSimpleSpan(restoredSource, restoredQuote),
+        span: findSimpleSpan(textFor(vt.source), restoredQuote),
       };
     }),
     contradictions: (data.contradictions ?? []).map((c) => {
@@ -60,9 +65,9 @@ export function restoreAnalysisPlaceholders(
         ...c,
         topic: restore(c.topic),
         quoteA: restoredA,
-        spanA: findSimpleSpan(restoredSource, restoredA),
+        spanA: findSimpleSpan(textFor(c.sourceA), restoredA),
         quoteB: restoredB,
-        spanB: findSimpleSpan(restoredSource, restoredB),
+        spanB: findSimpleSpan(textFor(c.sourceB), restoredB),
         reason: restore(c.reason),
       };
     }),
@@ -80,6 +85,13 @@ export function restoreAnalysisPlaceholders(
       ...q,
       question: restore(q.question),
       reason: restore(q.reason),
+    })),
+    replies: data.replies?.map((r) => ({
+      ...r,
+      text: restoredReplies.get(r.id)!,
+      injectionSpans: r.injectionSpans
+        .map((sp) => findSimpleSpan(restoredReplies.get(r.id)!, restore(r.text.slice(sp.start, sp.end))))
+        .filter((sp): sp is TextSpan => sp !== null),
     })),
     injectionSpans: (data.injectionSpans ?? [])
       .map((sp) => findSimpleSpan(restoredSource, restore(data.originalRequest.slice(sp.start, sp.end))))
@@ -122,7 +134,8 @@ export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
   if ((data.contradictions ?? []).length > 0) {
     lines.push('', '## Conflicting Statements (Unclear)', '');
     for (const c of data.contradictions) {
-      lines.push(`- **${c.topic}**: "${c.quoteA}" vs. "${c.quoteB}" — ${c.reason}`);
+      const settled = c.settledByReply ? ` **Settled by the client's reply: "${c.settledByReply.quote}".**` : '';
+      lines.push(`- **${c.topic}**: "${c.quoteA}" vs. "${c.quoteB}" — ${c.reason}${settled}`);
     }
   }
 
@@ -151,7 +164,17 @@ export function formatBriefAsMarkdown(data: BriefAnalysisResult): string {
     });
   }
 
+  if (data.estimate && data.estimate.lines.length > 0) {
+    lines.push('', "## Estimate (the freelancer's own estimate, not the client's words)", '', estimateAsText(data, data.estimate));
+  }
+  if (data.schedule) {
+    lines.push('', '## Schedule (planned milestones)', '', scheduleAsText(planSchedule(data.schedule, data.estimate), data.schedule));
+  }
+
   lines.push('', '## Original Client Request', '', '```text', data.originalRequest, '```');
+  for (const r of data.replies ?? []) {
+    lines.push('', `## Client Reply ${r.number} (${new Date(r.receivedAt).toLocaleDateString()})`, '', '```text', r.text, '```');
+  }
 
   return lines.join('\n');
 }
@@ -185,7 +208,8 @@ export function formatBriefAsPlainText(data: BriefAnalysisResult): string {
   if ((data.contradictions ?? []).length > 0) {
     lines.push('', 'CONFLICTING STATEMENTS (UNCLEAR)', '--------------------------------');
     for (const c of data.contradictions) {
-      lines.push(`- ${c.topic}: "${c.quoteA}" vs. "${c.quoteB}" (${c.reason})`);
+      const settled = c.settledByReply ? ` Settled by the client's reply: "${c.settledByReply.quote}".` : '';
+      lines.push(`- ${c.topic}: "${c.quoteA}" vs. "${c.quoteB}" (${c.reason})${settled}`);
     }
   }
 
@@ -197,25 +221,48 @@ export function formatBriefAsPlainText(data: BriefAnalysisResult): string {
     });
   }
 
+  if (data.estimate && data.estimate.lines.length > 0) {
+    lines.push('', "ESTIMATE (MY OWN ESTIMATE, NOT THE CLIENT'S WORDS)", '---------------------------------------------------', estimateAsText(data, data.estimate));
+  }
+  if (data.schedule) {
+    lines.push('', 'SCHEDULE', '--------', scheduleAsText(planSchedule(data.schedule, data.estimate), data.schedule));
+  }
+
   lines.push('', 'ORIGINAL REQUEST', '----------------', data.originalRequest);
+  for (const r of data.replies ?? []) {
+    lines.push('', `CLIENT REPLY ${r.number}`, '-'.repeat(`CLIENT REPLY ${r.number}`.length), r.text);
+  }
 
   return lines.join('\n');
 }
 
 export function formatQuestionsAsEmail(data: BriefAnalysisResult): string {
   const included = data.clientQuestions.filter((q) => q.included);
+  if (included.length === 0 && (data.replies?.length ?? 0) > 0) {
+    return 'Hi,\n\nThanks for the answers. Everything is clear on my side now; I will send the final brief and quote shortly.\n\nBest,';
+  }
   if (included.length === 0) {
     return 'Hi,\n\nThanks for sending over your project details. Everything looks clear on my side—I will follow up with next steps shortly.\n\nBest,';
   }
 
-  const lines: string[] = [
-    `Subject: Quick questions before we finalize the ${data.projectTitle}`,
-    '',
-    'Hi,',
-    '',
-    'Thanks for sending over your request. To make sure we are aligned on scope, timeline, and deliverables before I put together an accurate quote, could you clarify a few quick details?',
-    '',
-  ];
+  const afterReply = (data.replies?.length ?? 0) > 0;
+  const lines: string[] = afterReply
+    ? [
+        `Subject: A few remaining questions on the ${data.projectTitle}`,
+        '',
+        'Hi,',
+        '',
+        'Thanks for the answers, that clears up a lot. A few things are still open before I can finalise the quote:',
+        '',
+      ]
+    : [
+        `Subject: Quick questions before we finalize the ${data.projectTitle}`,
+        '',
+        'Hi,',
+        '',
+        'Thanks for sending over your request. To make sure we are aligned on scope, timeline, and deliverables before I put together an accurate quote, could you clarify a few quick details?',
+        '',
+      ];
 
   included.forEach((q, idx) => {
     lines.push(`${idx + 1}. ${q.question}`);
@@ -238,7 +285,9 @@ export function formatQuestionsAsChat(data: BriefAnalysisResult): string {
   }
 
   const lines: string[] = [
-    'Thanks for sending this over! Before I quote or kick off, could you clarify a few quick points?',
+    (data.replies?.length ?? 0) > 0
+      ? 'Thanks for the answers! Just a few things still open:'
+      : 'Thanks for sending this over! Before I quote or kick off, could you clarify a few quick points?',
     '',
   ];
 

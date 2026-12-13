@@ -6,9 +6,10 @@
 //
 // Writes docs/evaluation-<mode>.md and data/eval-<mode>.json.
 
+import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
-import { analyzeRequestWithModel, setModelOverride } from '../server/gemini.ts';
+import { analyzeRequestWithModel, safeErrorDetail, setModelOverride } from '../server/gemini.ts';
 import { buildDeterministicFallbackAnalysis, buildVerifiedAnalysis, findVerifiedQuoteSpan } from '../server/verifier.ts';
 import type { BriefAnalysisResult, ProjectType } from '../src/types/brief.ts';
 import { fabricatingModel } from '../tests/mockModels.ts';
@@ -25,9 +26,14 @@ interface Case {
 }
 
 const argMode = process.argv.indexOf('--mode');
+const argDelay = process.argv.indexOf('--delay');
 const mode = (argMode > -1 ? process.argv[argMode + 1] : 'fallback') as 'fallback' | 'adversarial' | 'live';
 const root = path.resolve(import.meta.dirname, '..');
 const data = JSON.parse(fs.readFileSync(path.join(root, 'data/testset.json'), 'utf8')) as { requests: Case[]; labelStatus: string };
+
+// Live mode waits between requests so free-tier rate limits do not turn into fallbacks.
+const delayMs = argDelay > -1 ? Number(process.argv[argDelay + 1]) : mode === 'live' ? 4000 : 0;
+const fallbackReasons = new Map<string, number>();
 
 const INVENTED = /2,000|5 days|two rounds|dark mode|5-page|5 pages: home|payments and dark/i;
 
@@ -37,7 +43,7 @@ async function run(c: Case): Promise<BriefAnalysisResult> {
     const r = await analyzeRequestWithModel(c.text, c.type);
     return buildVerifiedAnalysis(c.text, c.type, r.analysis, r.model);
   } catch (err) {
-    return buildDeterministicFallbackAnalysis(c.text, c.type, String((err as Error).message));
+    return buildDeterministicFallbackAnalysis(c.text, c.type, safeErrorDetail(err));
   }
 }
 
@@ -53,9 +59,15 @@ const t = { fabricated: 0, confirmedShown: 0, inventedInBrief: 0, vagueHit: 0, v
 const rows: string[] = [];
 const perCase: unknown[] = [];
 
-for (const c of data.requests) {
+for (const [index, c] of data.requests.entries()) {
+  if (delayMs && index > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
   const r = await run(c);
   if (r.analysisMode === 'ai') t.aiRuns++;
+  else if (mode !== 'fallback') {
+    const reason = (r.fallbackNotice ?? 'unknown').slice(0, 160);
+    fallbackReasons.set(reason, (fallbackReasons.get(reason) ?? 0) + 1);
+    if (index === 0) console.error(`First request fell back to rules: ${reason}`);
+  }
   t.quotesRejected += r.verification?.quotesRejected ?? 0;
   const status = new Map(r.auditItems.filter((a) => a.checklistKey).map((a) => [a.checklistKey!, a.status]));
 
@@ -95,7 +107,7 @@ for (const c of data.requests) {
     if (status.get(k) === v) t.labelHit++;
   }
 
-  perCase.push({ id: c.id, mode: r.analysisMode, fabricated: fabricated.map((f) => f.quote), vagueMissed, misses, questions: r.clientQuestions.map((q) => q.question) });
+  perCase.push({ id: c.id, mode: r.analysisMode, fallbackNotice: r.fallbackNotice, fabricated: fabricated.map((f) => f.quote), vagueMissed, misses, questions: r.clientQuestions.map((q) => q.question) });
   const n = (s: string) => [...status.values()].filter((x) => x === s).length;
   rows.push(`| ${c.id} | ${c.type} | ${n('confirmed')}/${n('unclear')}/${n('missing')} | ${fabricated.length} | ${c.vague.length - vagueMissed.length}/${c.vague.length} | ${[...vagueMissed.map((v) => `vague “${v}” not flagged`), ...misses].join('; ') || '–'} |`);
 }
@@ -104,7 +116,7 @@ const report = `# BriefReady evaluation: ${mode} mode
 
 Run on ${new Date().toISOString().slice(0, 10)} over ${data.requests.length} requests in \`data/testset.json\`.
 Label status: **${data.labelStatus}** (see the note in that file).
-${mode === 'fallback' ? '\nRules only (word list, checklist detectors, contradiction rules), no model. This is the floor the app falls back to.\n' : ''}${mode === 'adversarial' ? '\nA mock model deliberately invents details for every request: 5 pages, a $2,000 budget, a 5-day deadline, two revision rounds, dark mode, an invented title and off-topic questions, sometimes with fake quotes and sometimes paired with real words from the request. This tests the verifier, not extraction quality. A low "Missing found" figure is expected here: an item the mock model claims with a fake quote is shown as Unclear with the note "evidence not found", as the Round 1 plan specifies, instead of Missing.\n' : ''}${mode === 'live' ? `\nModel runs that returned valid output: ${t.aiRuns}/${data.requests.length} (the rest fell back to rules).\n` : ''}
+${mode === 'fallback' ? '\nRules only (word list, checklist detectors, contradiction rules), no model. This is the floor the app falls back to.\n' : ''}${mode === 'adversarial' ? '\nA mock model deliberately invents details for every request: 5 pages, a $2,000 budget, a 5-day deadline, two revision rounds, dark mode, an invented title and off-topic questions, sometimes with fake quotes and sometimes paired with real words from the request. This tests the verifier, not extraction quality. A low "Missing found" figure is expected here: an item the mock model claims with a fake quote is shown as Unclear with the note "evidence not found", as the Round 1 plan specifies, instead of Missing.\n' : ''}${mode === 'live' ? `\nModel runs that returned valid output: ${t.aiRuns}/${data.requests.length} (the rest fell back to rules). Requests were spaced ${delayMs} ms apart.\n${fallbackReasons.size ? `\nWhy requests fell back to rules:\n${[...fallbackReasons].map(([why, n]) => `- ${n} × ${why}`).join('\n')}\n` : ''}` : ''}
 ## Targets from the Round 1 plan
 
 | Measure | Target | Result |

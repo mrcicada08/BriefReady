@@ -22,6 +22,13 @@ import { ClientQuestionsTab } from './components/ClientQuestionsTab.tsx';
 import { ExportModal } from './components/ExportModal.tsx';
 import { PrintBriefView } from './components/PrintBriefView.tsx';
 import { AnalysisSkeleton } from './components/AnalysisSkeleton.tsx';
+import { FollowUpPanel } from './components/FollowUpPanel.tsx';
+import { EstimateTab } from './components/EstimateTab.tsx';
+import { ScheduleTab, type BusyCalendar } from './components/ScheduleTab.tsx';
+import { applyFollowUp, buildFollowUpRequest } from './utils/followup.ts';
+import { createEstimate, refreshEstimate } from './utils/estimate.ts';
+import { createSchedule } from './utils/schedule.ts';
+import type { FollowUpResult } from './types/brief.ts';
 
 const STORAGE_KEY = 'briefready_session_v2';
 
@@ -91,6 +98,14 @@ export default function App() {
   const [autoRestoreMasked, setAutoRestoreMasked] = useState<boolean>(true);
 
   const [activeHighlightSpan, setActiveHighlightSpan] = useState<TextSpan | null>(null);
+  // Which text the highlight belongs to: the original request (null) or a client reply id.
+  const [activeHighlightSource, setActiveHighlightSource] = useState<string | null>(null);
+  const [followUpLoading, setFollowUpLoading] = useState<boolean>(false);
+  // Undo for client replies: the state before each of the last 5 replies (memory only).
+  // Your own calendar for the planner's clash check: memory only, never saved or sent.
+  const [busyCalendar, setBusyCalendar] = useState<BusyCalendar | null>(null);
+  const [replyUndo, setReplyUndo] = useState<{ analysis: BriefAnalysisResult; baseline: BriefAnalysisResult | null }[]>([]);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [focusedRefId, setFocusedRefId] = useState<string | null>(null);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -159,6 +174,7 @@ export default function App() {
 
         setAnalysis(finalResult);
         setBaselineAnalysis(finalResult);
+        setReplyUndo([]);
         setIsEditingRaw(false);
         setActiveTab('audit');
 
@@ -231,6 +247,8 @@ export default function App() {
     setMaskedTokenMap({});
     setAnalysis(null);
     setBaselineAnalysis(null);
+    setReplyUndo([]);
+    setBusyCalendar(null);
     setErrorMessage(null);
     setIsEditingRaw(true);
     setActiveHighlightSpan(null);
@@ -269,15 +287,17 @@ export default function App() {
     }
   };
 
-  const handleHighlightSpan = (span: TextSpan, refId: string) => {
+  const handleHighlightSpan = (span: TextSpan, refId: string, source: string | null = null) => {
     setIsEditingRaw(false);
     setActiveHighlightSpan(span);
+    setActiveHighlightSource(source);
     setFocusedRefId(refId);
   };
 
-  const handleClickAnnotatedSpan = (refId: string, span: TextSpan) => {
+  const handleClickAnnotatedSpan = (refId: string, span: TextSpan, source: string | null = null) => {
     setActiveTab('audit');
     setActiveHighlightSpan(span);
+    setActiveHighlightSource(source);
     setFocusedRefId(refId);
     setTimeout(() => {
       const el = document.getElementById(`audit-item-${refId}`);
@@ -541,6 +561,68 @@ export default function App() {
     });
   };
 
+  /** Follow-up mode: check the client's reply and merge what it settles into the brief. */
+  const handleFollowUp = async (replyText: string, mask: boolean): Promise<boolean> => {
+    if (!analysis) return false;
+    const text = replyText.trim();
+    if (!text) return false;
+    setFollowUpLoading(true);
+    setFollowUpError(null);
+    try {
+      const { request, tokenMap } = buildFollowUpRequest(analysis, text, mask);
+      const res = await fetch('/api/followup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      });
+      const payload = (await res.json()) as FollowUpResult & { error?: string };
+      if (!res.ok) throw new Error(payload.error || `Follow-up failed (HTTP ${res.status}).`);
+      let next = applyFollowUp(analysis, payload, tokenMap, text);
+      // Keep the estimate and plan in step with newly confirmed scope (user edits are kept).
+      if (next.estimate) next = { ...next, estimate: refreshEstimate(next, next.estimate) };
+      if (next.schedule && next.schedule.deadlineSource !== 'client') {
+        const fresh = createSchedule(next);
+        if (fresh.deadlineSource === 'client') {
+          next = { ...next, schedule: { ...next.schedule, deadline: fresh.deadline, deadlineSource: 'client', deadlineQuote: fresh.deadlineQuote } };
+        }
+        if (fresh.reviewRoundsSource === 'client' && next.schedule?.reviewRoundsSource === 'default') {
+          next = { ...next, schedule: { ...next.schedule!, reviewRounds: fresh.reviewRounds, reviewRoundsSource: 'client' } };
+        }
+      }
+      setReplyUndo((stack) => [...stack, { analysis, baseline: baselineAnalysis }].slice(-5));
+      setAnalysis(next);
+      setBaselineAnalysis(next);
+      const reply = next.replies![next.replies!.length - 1];
+      const n = reply.outcome;
+      showToast(
+        `Reply ${reply.number}: ${n.confirmed.length} confirmed, ${n.unclear.length} still unclear${n.conflicts.length ? `, ${n.conflicts.length} conflict${n.conflicts.length === 1 ? '' : 's'}` : ''}`,
+      );
+      return true;
+    } catch (err) {
+      setFollowUpError(err instanceof Error ? err.message : 'Could not check the reply. Please try again.');
+      return false;
+    } finally {
+      setFollowUpLoading(false);
+    }
+  };
+
+  /** Undo the latest client reply: back to the brief exactly as it was before it. */
+  const handleUndoReply = () => {
+    const last = replyUndo[replyUndo.length - 1];
+    if (!last) return;
+    const n = analysis?.replies?.length ?? 0;
+    setAnalysis(last.analysis);
+    setBaselineAnalysis(last.baseline);
+    setReplyUndo((stack) => stack.slice(0, -1));
+    setFollowUpError(null);
+    showToast(`Undid client reply ${n}`);
+  };
+
+  const handleShowReply = (replyId: string) => {
+    setIsEditingRaw(false);
+    setTimeout(() => document.getElementById(`reply-block-${replyId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  };
+
   const copyText = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -743,6 +825,8 @@ export default function App() {
               vagueTerms={analysis?.vagueTerms ?? []}
               contradictions={analysis?.contradictions ?? []}
               injectionSpans={analysis?.injectionSpans ?? []}
+              replies={analysis?.replies ?? []}
+              activeHighlightSource={activeHighlightSource}
               activeHighlightSpan={activeHighlightSpan}
               onClickAnnotatedSpan={handleClickAnnotatedSpan}
               analyzedSourceText={analysis?.originalRequest ?? null}
@@ -766,48 +850,33 @@ export default function App() {
                   className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DFD3] bg-[#FBF9F5] px-5 pt-3"
                 >
                   <div className="flex items-center gap-6 overflow-x-auto">
-                    <button
-                      role="tab"
-                      type="button"
-                      aria-selected={activeTab === 'audit'}
-                      onClick={() => setActiveTab('audit')}
-                      className={`pb-3 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeTab === 'audit'
-                          ? 'border-b-2 border-[#1E3A8A] text-[#1C1917]'
-                          : 'border-b-2 border-transparent text-[#57534E] hover:text-[#1C1917]'
-                      }`}
-                    >
-                      Scope Audit
-                    </button>
-                    <button
-                      role="tab"
-                      type="button"
-                      aria-selected={activeTab === 'brief'}
-                      onClick={() => setActiveTab('brief')}
-                      className={`pb-3 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeTab === 'brief'
-                          ? 'border-b-2 border-[#1E3A8A] text-[#1C1917]'
-                          : 'border-b-2 border-transparent text-[#57534E] hover:text-[#1C1917]'
-                      }`}
-                    >
-                      Brief &amp; Checklist
-                    </button>
-                    <button
-                      role="tab"
-                      type="button"
-                      aria-selected={activeTab === 'questions'}
-                      onClick={() => setActiveTab('questions')}
-                      className={`pb-3 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeTab === 'questions'
-                          ? 'border-b-2 border-[#1E3A8A] text-[#1C1917]'
-                          : 'border-b-2 border-transparent text-[#57534E] hover:text-[#1C1917]'
-                      }`}
-                    >
-                      Client Questions{' '}
-                      <span className="font-mono text-xs tabular-nums text-[#57534E]">
-                        ({counts?.selectedQuestions ?? 0})
-                      </span>
-                    </button>
+                    {(
+                      [
+                        ['audit', 'Scope Audit', null],
+                        ['brief', 'Brief & Checklist', null],
+                        ['questions', 'Client Questions', counts?.selectedQuestions ?? 0],
+                        ['estimate', 'Estimate', null],
+                        ['schedule', 'Schedule', null],
+                      ] as Array<[WorkspaceTab, string, number | null]>
+                    ).map(([id, label, badge]) => (
+                      <button
+                        key={id}
+                        role="tab"
+                        type="button"
+                        aria-selected={activeTab === id}
+                        onClick={() => setActiveTab(id)}
+                        className={`pb-3 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          activeTab === id
+                            ? 'border-b-2 border-[#1E3A8A] text-[#1C1917]'
+                            : 'border-b-2 border-transparent text-[#57534E] hover:text-[#1C1917]'
+                        }`}
+                      >
+                        {label}
+                        {badge !== null && (
+                          <span className="ml-1 font-mono text-xs tabular-nums text-[#57534E]">({badge})</span>
+                        )}
+                      </button>
+                    ))}
                   </div>
 
                   <button
@@ -852,6 +921,19 @@ export default function App() {
                   )}
 
                   {activeTab === 'questions' && (
+                    <FollowUpPanel
+                      replies={analysis.replies ?? []}
+                      openCount={analysis.auditItems.filter((i) => i.checklistKey && (i.status === 'unclear' || i.status === 'missing')).length}
+                      isLoading={followUpLoading}
+                      error={followUpError}
+                      onSubmit={handleFollowUp}
+                      onShowReply={handleShowReply}
+                      canUndo={replyUndo.length > 0}
+                      onUndo={handleUndoReply}
+                    />
+                  )}
+
+                  {activeTab === 'questions' && (
                     <ClientQuestionsTab
                       analysis={analysis}
                       questions={analysis.clientQuestions}
@@ -869,6 +951,29 @@ export default function App() {
                             : 'Copied client questions as short chat message',
                         )
                       }
+                    />
+                  )}
+
+                  {activeTab === 'estimate' && (
+                    <EstimateTab
+                      analysis={analysis}
+                      estimate={analysis.estimate ?? createEstimate(analysis)}
+                      onChange={(estimate) => setAnalysis((prev) => (prev ? { ...prev, estimate } : prev))}
+                      onCopy={(text) => void copyText(text, 'Copied your estimate')}
+                    />
+                  )}
+
+                  {activeTab === 'schedule' && (
+                    <ScheduleTab
+                      analysis={analysis}
+                      schedule={analysis.schedule ?? createSchedule(analysis)}
+                      estimate={analysis.estimate}
+                      onChange={(schedule) => setAnalysis((prev) => (prev ? { ...prev, schedule } : prev))}
+                      busyCalendar={busyCalendar}
+                      onBusyCalendar={setBusyCalendar}
+                      onCopy={(text) => void copyText(text, 'Copied the plan')}
+                      onOpenEstimate={() => setActiveTab('estimate')}
+                      onDownloaded={() => showToast('Calendar file downloaded: open it to add the milestones to your calendar')}
                     />
                   )}
                 </div>

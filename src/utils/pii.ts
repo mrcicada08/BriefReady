@@ -17,8 +17,9 @@ const EMAIL_REGEX = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const LINK_REGEX = /\b(?:https?:\/\/[^\s<>()]+|www\.[^\s<>()]+)/gi;
 // Phone candidates in Indian and international formats:
 //   +91 98765 43210 · 9876543210 · +91-9876543210 · 098765 43210 · 080 2345 6789 · (555) 123-4567 · 415-555-0194
-// A candidate only counts if it has 10–13 digits, so budgets (₹15,000), years and dates are left alone.
-const PHONE_CANDIDATE_REGEX = /(?<![\w₹$€£@./])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,5}\)[\s.-]?)?\d{2,5}(?:[\s.-]?\d{2,5}){1,4}(?![\w@])/g;
+// A candidate counts if it has 10–13 digits, or 7–9 digits right after a phone word such as
+// "call" or "WhatsApp", so budgets (₹15,000), years and dates are left alone.
+const PHONE_CANDIDATE_REGEX = /(?<![\w₹$€£@./])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,5}\)[\s.-]?)?\d{2,5}(?:[\s.-]?\d{2,5}){0,4}(?![\w@])/g;
 
 function trimTrailingPunctuation(raw: string): string {
   return raw.replace(/[.,;:!?)]+$/, '');
@@ -48,7 +49,10 @@ function findPii(text: string): PiiHit[] {
       const end = start + value.length;
       if (kind === 'PHONE') {
         const d = digitCount(value);
-        if (d < 10 || d > 13) continue;
+        // 7–9 digit numbers (landlines, extensions) count only right after a phone word.
+        const context = text.slice(Math.max(0, start - 24), start);
+        const phoneWord = /\b(?:call|phone|ph|mob(?:ile)?|tel|telephone|whatsapp|landline|contact|reach me (?:at|on))\b[^\n\d]{0,10}$/i.test(context);
+        if (d > 13 || d < 7 || (d < 10 && !phoneWord)) continue;
         if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(value)) continue;
       }
       if (taken(start, end)) continue;
@@ -95,6 +99,37 @@ export function maskPiiWithPlaceholders(text: string): MaskResult {
   }
   out += text.slice(cursor);
   return { maskedText: out, tokenMap };
+}
+
+/**
+ * Masks text while reusing and extending an existing token map, so the same email gets the
+ * same placeholder everywhere and new values get the next free number. Used by follow-up mode
+ * to mask the client's reply and the earlier quotes sent with it. The map is updated in place.
+ */
+export function maskWithMap(text: string, tokenMap: Record<string, string>): string {
+  const reverse = new Map<string, string>();
+  const counters: Record<PiiKind, number> = { EMAIL: 0, LINK: 0, PHONE: 0 };
+  for (const [token, value] of Object.entries(tokenMap)) {
+    const m = token.match(/^\[(EMAIL|LINK|PHONE)_(\d+)\]$/);
+    if (!m) continue;
+    const kind = m[1] as PiiKind;
+    counters[kind] = Math.max(counters[kind], Number(m[2]));
+    reverse.set(`${kind}:${value}`, token);
+  }
+  let out = '';
+  let cursor = 0;
+  for (const hit of findPii(text)) {
+    let token = reverse.get(`${hit.kind}:${hit.value}`);
+    if (!token) {
+      counters[hit.kind] += 1;
+      token = `[${hit.kind}_${counters[hit.kind]}]`;
+      tokenMap[token] = hit.value;
+      reverse.set(`${hit.kind}:${hit.value}`, token);
+    }
+    out += text.slice(cursor, hit.start) + token;
+    cursor = hit.end;
+  }
+  return out + text.slice(cursor);
 }
 
 /**

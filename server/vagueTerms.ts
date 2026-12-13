@@ -112,7 +112,7 @@ export const FREELANCE_VAGUE_TERM_RULES: VagueTermRule[] = [
 
   // Timeline & urgency ambiguity
   {
-    pattern: /\bquickly\b|\bquick\b/gi,
+    pattern: /\bquickly\b|\bquick\b(?!\s+(?:fix|job|task|change|thing|edit|tweak|question|call|look|one)s?\b)/gi,
     label: 'quickly',
     reason: 'quickly: no calendar date given; ask for a concrete deadline',
     suggestedQuestion: 'What specific calendar date do you need this delivered by?',
@@ -351,6 +351,43 @@ export const FREELANCE_VAGUE_TERM_RULES: VagueTermRule[] = [
     reason: 'can mean a quick setup or a lot of ongoing work',
     suggestedQuestion: 'Which devices must it work on, and do you need basic SEO setup or ongoing SEO work?',
   },
+  // Basic Hinglish / Hindi-in-Latin-script wording common in Indian client messages
+  {
+    pattern: /\bjaldi(?: se)?\b|\bjitna jaldi(?: ho sake)?\b|\bturant\b|\bfatafat\b/gi,
+    label: 'jaldi (Hinglish: quickly)',
+    reason: '“jaldi” / “turant” means quickly, with no calendar date',
+    suggestedQuestion: 'What exact date do you need this by?',
+  },
+  {
+    pattern: /\bkal tak\b|\bagle hafte\b|\bis hafte\b|\bmahine ke end tak\b/gi,
+    label: 'kal tak / agle hafte (Hinglish date)',
+    reason: 'relative date (“by tomorrow”, “next week”) with no calendar date',
+    suggestedQuestion: 'Which calendar date do you mean, and is it fixed?',
+  },
+  {
+    pattern: /\bsasta\b|\bsaste me\b|\bkam budget\b|\bbudget kam\b|\bzyada paise nahi\b/gi,
+    label: 'sasta / kam budget (Hinglish: low budget)',
+    reason: 'budget mentioned without an amount',
+    suggestedQuestion: 'What budget range are you working with, even roughly?',
+  },
+  {
+    pattern: /\bacc?ha sa\b|\bachha sa\b|\bbadhiya\b|\bmast\b|\bzabardast\b|\bekdum (?:mast|badhiya|accha|achha)\b/gi,
+    label: 'accha sa / badhiya (Hinglish: nice)',
+    reason: 'taste-based word with no style reference',
+    suggestedQuestion: 'Could you share an example of a design you like?',
+  },
+  {
+    pattern: /\bwaghera\b|\bvagairah\b|\bvagaira\b|\baur bhi\b/gi,
+    label: 'waghera (Hinglish: etc.)',
+    reason: 'the list is open-ended',
+    suggestedQuestion: 'Is the list you gave complete, or are there other items to include?',
+  },
+  {
+    pattern: /\bjo (?:aapko|tumko|apko) (?:theek|thik|sahi) lage\b|\bkuch bhi chalega\b/gi,
+    label: 'jo aapko theek lage (Hinglish: up to you)',
+    reason: 'the client leaves the decision open, so it can be disputed later',
+    suggestedQuestion: 'Could you confirm what you would like, so we agree before I start?',
+  },
 ];
 
 /** Which checklist items each vague term leaves unsettled. Keys are the same for every project type. */
@@ -365,9 +402,9 @@ const VAGUE_AFFECTS: Record<string, string[]> = {
   minimal: ['visual_style', 'pages_scope'],
   professional: ['visual_style'],
   polished: ['visual_style', 'definition_of_done'],
-  premium: ['visual_style', 'budget'],
+  premium: ['visual_style'],
   'eye-catching': ['visual_style'],
-  'high quality': ['definition_of_done', 'visual_style'],
+  'high quality': ['visual_style'],
   engaging: ['visual_style'],
   'viral / creator style': ['visual_style'],
   'something like': ['visual_style'],
@@ -410,6 +447,12 @@ const VAGUE_AFFECTS: Record<string, string[]> = {
   'help with': ['content_owner'],
   'ongoing support': ['definition_of_done'],
   'responsive / SEO': ['key_features', 'tech_constraints'],
+  'jaldi (Hinglish: quickly)': ['deadline'],
+  'kal tak / agle hafte (Hinglish date)': ['deadline'],
+  'sasta / kam budget (Hinglish: low budget)': ['budget'],
+  'accha sa / badhiya (Hinglish: nice)': ['visual_style'],
+  'waghera (Hinglish: etc.)': ['key_features'],
+  'jo aapko theek lage (Hinglish: up to you)': ['visual_style'],
 };
 
 for (const rule of FREELANCE_VAGUE_TERM_RULES) {

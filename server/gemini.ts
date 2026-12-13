@@ -3,8 +3,10 @@ import { GoogleGenAI, Type } from '@google/genai';
 import type { ProjectType } from '../src/types/brief.ts';
 import { SCOPING_CHECKLISTS } from './checklists.ts';
 import type { RawModelAnalysis } from './verifier.ts';
-import { analyzeWithOpenAI, isOpenAIConfigured } from './openai.ts';
+import { ANALYSIS_SHAPE_HINT, isOpenAIConfigured, openAIJson } from './openai.ts';
 import { MODEL_TIMEOUT_MS, parseAndValidate, type ModelRun } from './modelShared.ts';
+import { FOLLOWUP_RESPONSE_SCHEMA, FOLLOWUP_SHAPE_HINT, buildFollowUpPrompt, parseFollowUp, type RawFollowUp } from './followup.ts';
+import type { FollowUpRequest } from '../src/types/brief.ts';
 
 export type { ModelRun } from './modelShared.ts';
 
@@ -15,12 +17,22 @@ export function getGeminiModel(): string {
   return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
 }
 
-function getGeminiClient(): GoogleGenAI {
+/** The part of the Gemini SDK BriefReady uses. Tests swap in a fake client here. */
+export type GeminiLikeClient = Pick<GoogleGenAI, 'models'>;
+let clientFactory: (() => GeminiLikeClient) | null = null;
+
+/** Tests only: replace the real Gemini SDK client with a fake one (null restores it). */
+export function setGeminiClientFactory(factory: (() => GeminiLikeClient) | null): void {
+  clientFactory = factory;
+}
+
+function getGeminiClient(): GeminiLikeClient {
+  if (clientFactory) return clientFactory();
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
-  
+  // The header identifies apps built in Google AI Studio; AI Studio-managed keys may need it.
   return new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
 }
 
@@ -36,7 +48,7 @@ export function safeErrorDetail(err: unknown): string {
  */
 export async function testModelConnection(): Promise<{ ok: boolean; model: string; step: string; detail: string }> {
   const model = getGeminiModel();
-  if (!process.env.GEMINI_API_KEY) {
+  if (!process.env.GEMINI_API_KEY && !clientFactory) {
     return { ok: false, model, step: 'key', detail: 'GEMINI_API_KEY is not set on the server.' };
   }
   const ai = getGeminiClient();
@@ -48,7 +60,7 @@ export async function testModelConnection(): Promise<{ ok: boolean; model: strin
   }
   try {
     const prompt = buildPrompt('Build a modern website quickly', 'website');
-    await callModelOnce(ai, prompt.systemInstruction, prompt.userPrompt);
+    parseAndValidate(await callGeminiOnce(ai, prompt.systemInstruction, prompt.userPrompt, ANALYSIS_RESPONSE_SCHEMA));
   } catch (err) {
     return { ok: false, model, step: 'structured analysis call', detail: safeErrorDetail(err) };
   }
@@ -236,12 +248,13 @@ export const ANALYSIS_RESPONSE_SCHEMA = {
   },
 };
 
-async function callModelOnce(
-  ai: GoogleGenAI,
+/** One Gemini call returning the raw JSON text. The timeout really cancels the request. */
+async function callGeminiOnce(
+  ai: GeminiLikeClient,
   systemInstruction: string,
   userPrompt: string,
-): Promise<RawModelAnalysis> {
-  // A real abort: Promise.race alone would leave the request running in the background.
+  responseSchema: object,
+): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
   const thinkingLevel = process.env.GEMINI_THINKING_LEVEL?.trim();
@@ -254,9 +267,9 @@ async function callModelOnce(
       config: {
         systemInstruction,
         responseMimeType: 'application/json',
-        responseSchema: ANALYSIS_RESPONSE_SCHEMA,
+        responseSchema,
         abortSignal: controller.signal,
-        
+        // Optional: GEMINI_THINKING_LEVEL=LOW (or MINIMAL) for faster replies on thinking models.
         ...(thinkingLevel ? { thinkingConfig: { thinkingLevel: thinkingLevel as never } } : {}),
       },
     });
@@ -271,9 +284,8 @@ async function callModelOnce(
   if (!rawText) {
     throw new Error('The language model returned an empty response.');
   }
-  return parseAndValidate(rawText);
+  return rawText;
 }
-
 
 export interface BuiltPrompt {
   systemInstruction: string;
@@ -340,37 +352,66 @@ export function setModelOverride(fn: ModelOverride | null): void {
 }
 
 export function isAnyModelConfigured(): boolean {
-  return Boolean(modelOverride || process.env.GEMINI_API_KEY || isOpenAIConfigured());
+  return Boolean(modelOverride || followUpOverride || clientFactory || process.env.GEMINI_API_KEY || isOpenAIConfigured());
 }
 
-function isRetryable(err: unknown): boolean {
+/** A malformed reply is worth one more try. */
+function isMalformed(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : '';
   return msg.includes('Zod') || msg.includes('Invalid JSON') || msg.includes('empty response');
 }
 
-/**
- * Gemini first (one retry if the reply is malformed), then the OpenAI backup if a key
- * is configured. Throws if nothing produced a valid reply; the caller then falls back
- * to the word list and checklist.
- */
-export async function analyzeRequestWithModel(
-  requestText: string,
-  projectType: ProjectType,
-): Promise<ModelRun> {
-  const prompt = buildPrompt(requestText, projectType);
-  if (modelOverride) return modelOverride(prompt);
+/** Busy or rate-limited: worth one short wait and retry (free-tier keys hit this often). */
+export function busyRetryDelayMs(err: unknown): number | null {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (!/\b429\b|RESOURCE_EXHAUSTED|\b503\b|UNAVAILABLE|overloaded/i.test(msg)) return null;
+  const hinted = msg.match(/retry(?:Delay| in)?["'\s:]*"?(\d+(?:\.\d+)?)\s*s/i);
+  const seconds = hinted ? Number(hinted[1]) : 2;
+  return Math.min(Math.max(seconds, 1), 8) * 1000;
+}
 
+let sleepImpl = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Tests only: skip real waiting. */
+export function setSleepForTests(fn: ((ms: number) => Promise<void>) | null): void {
+  sleepImpl = fn ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+}
+
+export interface JsonCall<T> {
+  systemInstruction: string;
+  userPrompt: string;
+  /** Gemini response schema. */
+  schema: object;
+  /** Plain-language JSON shape, sent to the OpenAI backup. */
+  shapeHint: string;
+  /** Parses and validates the raw text (throws on invalid). */
+  parse: (rawText: string) => T;
+}
+
+/**
+ * Reliability ladder shared by every model feature:
+ * Gemini → (one retry if the reply is malformed) → (one wait-and-retry if busy or
+ * rate-limited) → OpenAI backup if configured → throw, so the caller falls back to rules.
+ */
+export async function generateJson<T>(call: JsonCall<T>): Promise<{ value: T; model: string }> {
   let lastError: unknown = new Error('GEMINI_API_KEY is not configured on the server.');
 
-  if (process.env.GEMINI_API_KEY) {
+  if (process.env.GEMINI_API_KEY || clientFactory) {
     const ai = getGeminiClient();
-    for (let attempt = 0; attempt < 2; attempt++) {
+    let malformedRetries = 1;
+    let busyRetries = 1;
+    for (;;) {
       try {
-        const analysis = await callModelOnce(ai, prompt.systemInstruction, prompt.userPrompt);
-        return { analysis, model: `gemini:${getGeminiModel()}` };
+        const text = await callGeminiOnce(ai, call.systemInstruction, call.userPrompt, call.schema);
+        return { value: call.parse(text), model: `gemini:${getGeminiModel()}` };
       } catch (err) {
         lastError = err;
-        if (!isRetryable(err)) break;
+        const wait = busyRetryDelayMs(err);
+        if (isMalformed(err) && malformedRetries-- > 0) continue;
+        if (wait !== null && busyRetries-- > 0) {
+          await sleepImpl(wait);
+          continue;
+        }
+        break;
       }
     }
   }
@@ -378,13 +419,52 @@ export async function analyzeRequestWithModel(
   if (isOpenAIConfigured()) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        return await analyzeWithOpenAI(prompt.systemInstruction, prompt.userPrompt);
+        const { text, model } = await openAIJson(call.systemInstruction, call.userPrompt, call.shapeHint);
+        return { value: call.parse(text), model };
       } catch (err) {
         lastError = err;
-        if (!isRetryable(err)) break;
+        if (!isMalformed(err)) break;
       }
     }
   }
 
   throw lastError instanceof Error ? lastError : new Error('Model validation failed.');
+}
+
+/** Analysis of the first client request. */
+export async function analyzeRequestWithModel(
+  requestText: string,
+  projectType: ProjectType,
+): Promise<ModelRun> {
+  const prompt = buildPrompt(requestText, projectType);
+  if (modelOverride) return modelOverride(prompt);
+  const { value, model } = await generateJson({
+    systemInstruction: prompt.systemInstruction,
+    userPrompt: prompt.userPrompt,
+    schema: ANALYSIS_RESPONSE_SCHEMA,
+    shapeHint: ANALYSIS_SHAPE_HINT,
+    parse: parseAndValidate,
+  });
+  return { analysis: value, model };
+}
+
+type FollowUpOverride = (prompt: { systemInstruction: string; userPrompt: string }) => Promise<{ value: RawFollowUp; model: string }>;
+let followUpOverride: FollowUpOverride | null = null;
+
+/** Tests only: plug in a mock model for follow-up mode. */
+export function setFollowUpModelOverride(fn: FollowUpOverride | null): void {
+  followUpOverride = fn;
+}
+
+/** Follow-up mode: the model proposes which open items the client's reply answers. */
+export async function followUpWithModel(input: FollowUpRequest): Promise<{ value: RawFollowUp; model: string }> {
+  const prompt = buildFollowUpPrompt(input);
+  if (followUpOverride) return followUpOverride(prompt);
+  return generateJson({
+    systemInstruction: prompt.systemInstruction,
+    userPrompt: prompt.userPrompt,
+    schema: FOLLOWUP_RESPONSE_SCHEMA,
+    shapeHint: FOLLOWUP_SHAPE_HINT,
+    parse: parseFollowUp,
+  });
 }

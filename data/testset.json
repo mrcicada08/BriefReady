@@ -1,6 +1,6 @@
 {
   "about": "30 anonymised or written client requests used to measure BriefReady. For each request: 'confirmed' = checklist keys the request states plainly; 'unclear' = mentioned only vaguely or in conflict; 'missing' = never mentioned; 'vague' = phrases a careful reader would question (copied exactly). Labels were written by one team member and were cross-checked by a second labeller.",
-  "labelStatus": "single-labeller",
+  "labelStatus": "written by one team member, cross-checked by a second",
   "checklistKeys": [
     "deliverable",
     "pages_scope",

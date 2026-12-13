@@ -121,12 +121,24 @@ export function detectAllEvidence(
   for (const re of DETECTORS[projectType][key] ?? []) {
     for (const hit of findAll(text, re)) {
       if (exclude.some((s) => overlaps(s, hit.span))) continue;
+      if (refersToExistingPart(text, hit, key)) continue;
       if (hits.some((h) => overlaps(h.span, hit.span) || h.match.toLowerCase() === hit.match.toLowerCase())) continue;
       hits.push(hit);
       if (hits.length >= max) return hits.sort((a, b) => a.span.start - b.span.start);
     }
   }
   return hits.sort((a, b) => a.span.start - b.span.start);
+}
+
+/**
+ * "the login screen" / "our signup page" names an existing part of a product being changed,
+ * not a feature being requested. (Round 2 known bug: a small-tweak message confirmed "login".)
+ */
+function refersToExistingPart(text: string, hit: RuleHit, key: string): boolean {
+  if (key !== 'key_features') return false;
+  const before = text.slice(Math.max(0, hit.span.start - 12), hit.span.start);
+  const after = text.slice(hit.span.end, hit.span.end + 12);
+  return /\b(?:the|our|my|existing|current)\s+$/i.test(before) && /^\s+(?:screens?|pages?|buttons?|sections?|forms?|flows?)\b/i.test(after);
 }
 
 export function detectEvidence(
@@ -138,6 +150,7 @@ export function detectEvidence(
   for (const re of DETECTORS[projectType][key] ?? []) {
     for (const hit of findAll(text, re)) {
       if (exclude.some((s) => overlaps(s, hit.span))) continue;
+      if (refersToExistingPart(text, hit, key)) continue;
       const trimmed = hit.match.replace(/[\s,;:]+$/, '');
       return { match: trimmed, span: { start: hit.span.start, end: hit.span.start + trimmed.length } };
     }
@@ -269,4 +282,64 @@ export function findInjectionSpans(text: string): TextSpan[] {
     else merged.push({ ...s });
   }
   return merged;
+}
+
+// ---------------------------------------------------------------------------
+// Value extraction used to spot conflicts between a client reply and earlier facts.
+
+/** Every money amount in the text, as a number (₹15,000 → 15000, 20k → 20000, 1.5 lakh → 150000). */
+export function moneyAmounts(text: string): number[] {
+  return findAll(text, new RegExp(MONEY, 'gi'))
+    .map((h) => moneyValue(h.match))
+    .filter((n) => Number.isFinite(n) && n > 0);
+}
+
+const MONTH_INDEX: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+/** Calendar dates written as "15 March", "March 15" or "15/03", normalised to "month-day". */
+export function dateKeys(text: string): string[] {
+  const out: string[] = [];
+  const dm = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH})\\b`, 'gi');
+  const md = new RegExp(`\\b(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'gi');
+  let m: RegExpExecArray | null;
+  while ((m = dm.exec(text))) out.push(`${MONTH_INDEX[m[2].slice(0, 3).toLowerCase()]}-${Number(m[1])}`);
+  while ((m = md.exec(text))) out.push(`${MONTH_INDEX[m[1].slice(0, 3).toLowerCase()]}-${Number(m[2])}`);
+  const num = /\b(\d{1,2})[/.-](\d{1,2})(?:[/.-]\d{2,4})?\b/g;
+  while ((m = num.exec(text))) out.push(`${Number(m[2])}-${Number(m[1])}`); // Indian order: day/month
+  return [...new Set(out)];
+}
+
+const COUNT_WORDS: Record<string, number> = {
+  one: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20,
+};
+
+/**
+ * Counts stated with a unit, e.g. "5 pages", "two rounds of revisions". Only these are
+ * compared between a request and a reply, so "40 minutes of footage" and "an 8–10 minute
+ * video" (different things) are never read as a conflict.
+ */
+export function unitCounts(text: string, unit: 'pages' | 'rounds'): number[] {
+  const noun = unit === 'pages' ? '(?:pages?|screens?)' : '(?:rounds?|revisions?|iterations?)';
+  const re = new RegExp(`\\b(\\d{1,3}|one|single|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\\s*(?:-\\s*)?(?:[a-z]+\\s+){0,2}?${noun}\\b`, 'gi');
+  const out: number[] = [];
+  for (const m of text.matchAll(re)) {
+    const raw = m[1].toLowerCase();
+    const n = /\d/.test(raw) ? Number(raw) : COUNT_WORDS[raw];
+    if (Number.isFinite(n) && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+/**
+ * True when a later statement about the same item gives a different value from an earlier
+ * one. Only countable items are compared: budget (amounts), deadline (dates), review rounds
+ * and page or screen counts. When either side has no value, the answer is false.
+ */
+export function statesDifferentValue(key: string, earlier: string, later: string): boolean {
+  const differ = (a: (string | number)[], b: (string | number)[]) => a.length > 0 && b.length > 0 && !b.some((x) => a.includes(x));
+  if (key === 'budget') return differ(moneyAmounts(earlier), moneyAmounts(later));
+  if (key === 'deadline') return differ(dateKeys(earlier), dateKeys(later));
+  if (key === 'review_rounds') return differ(unitCounts(earlier, 'rounds'), unitCounts(later, 'rounds'));
+  if (key === 'pages_scope') return differ(unitCounts(earlier, 'pages'), unitCounts(later, 'pages'));
+  return false;
 }
