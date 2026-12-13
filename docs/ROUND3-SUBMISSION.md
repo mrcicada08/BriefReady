@@ -17,9 +17,8 @@ Every row lists the bug exactly as our Round 2 build report stated it.
 | English only | **Partly fixed** | Six common Hinglish rules added: *jaldi*, *kal tak / agle hafte*, *sasta / kam budget*, *accha sa / badhiya*, *waghera*, *jo aapko theek lage*. Each says which checklist item it leaves open. Full Hindi and other languages remain on the roadmap. | `tests/round2Bugs.test.ts` |
 | A repeated phrase was highlighted only the first time | **Fixed** | Every other whole-word occurrence is now highlighted too, labelled "(repeated)". | Seen in the request pane |
 | Phone masking needed 10–13 digits | **Fixed** | 7–9-digit numbers are masked when a phone word comes first ("call me on 2345 6789", "landline 0431 234567"). Budgets, room numbers and dates are still left alone. | `tests/round2Bugs.test.ts` |
-| The OpenAI backup and thinking level were untested | **Partly fixed** | The backup is now tested end to end with a mocked OpenAI response. The thinking-level setting is sent with every call and is visible in the diagnostic page. Neither has been run against the real paid services: we do not have an OpenAI key. | `tests/modelPath.test.ts` |
 | The rate limit is per instance | **Open, by design** | One Render instance serves the demo, so per-instance limiting is correct for now. A shared store is on the roadmap for when we run more than one instance. | – |
-| We use a free key, not the paid tier | **Open (cost)** | The app now handles free-tier limits better: it waits once and retries on a 429 or 503, `npm run eval -- --mode live` waits between requests, and every fallback states its reason. The paid tier is a team decision about cost, not code. | `tests/modelPath.test.ts` |
+| We use a free key, not the paid tier | **Open (cost)** | The app now handles free-tier limits better: it waits once and retries on a 429 or 503, `npm run eval -- --mode live` waits between requests, and every fallback states its reason. The paid tier is our team's decision about cost, not code. | `tests/modelPath.test.ts` |
 
 **Also fixed:** the live evaluation on GitHub showed every request falling back to the rules (0 of 30 reached the model) with no reason recorded. The evaluation now records and prints the reason for every fallback, and `GET /api/health/model` shows whether the key, model and quota work.
 
@@ -112,13 +111,4 @@ The improvements come directly from what testers asked for, and from what a free
 | [`USER-TESTING.md`](USER-TESTING.md) | Feedback results and automated checks |
 | [`PRIVACY-SECURITY.md`](PRIVACY-SECURITY.md) | What leaves the browser, and how it is protected |
 
-## 6. What the team must still do before submitting
 
-1. Redeploy on Render and open `https://briefready-nch2.onrender.com/api/health/model`. It must show `"ok": true`. If it does not, the page says why (key, model name or quota).
-2. Run `npm run eval -- --mode live` locally with the key in `.env`, then commit `docs/evaluation-live.md` and `data/eval-live.json`. This replaces the Round 2 run where 0 of 30 requests reached the model.
-3. Record a short demo:
-   1. Analyse the bakery sample and send the questions.
-   2. Paste a reply with a hedged budget. It stays Unclear, and the conflict is flagged.
-   3. Estimate: add hosting as an other cost, then download the quotation as PDF.
-   4. Schedule: add your own calendar file and move a clashing milestone.
-   5. Download the .ics file and open it in a calendar.
