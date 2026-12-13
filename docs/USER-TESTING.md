@@ -21,6 +21,14 @@ Two limits, stated honestly:
 
 ## 2. User feedback
 
+### How the feedback from Round 2 shaped Round 3
+
+| What we heard | What we built |
+|---|---|
+| The ready-to-send questions were the most useful part (5 of 10 would send them as is) | Follow-up mode: the client's answer updates the brief instead of starting again |
+| 4 of 10 said "maybe" to real use. The step after the questions is a quote, which the brief alone does not give | Estimate tab: a price range from the confirmed scope, copyable into a quote or downloadable as a PDF quotation |
+| Deadlines are tracked in calendars, not in another tool | Schedule tab with a calendar file and Google Calendar links, checked against the freelancer's own calendar for clashes |
+
 ### Method
 
 We shared the live app and a 9-question Google Form with freelancers and student creators. Each person tested BriefReady on their own for about 5 minutes, using a real client message they had received (with the *Mask before sending* option for contact details) or one of the built-in samples, and then filled in the form.
@@ -60,11 +68,5 @@ Form questions:
 
 ![Feedback form summary](feedback-summary.png)
 
-### How the feedback shaped Round 3
 
-| What we heard | What we built |
-|---|---|
-| The ready-to-send questions were the most useful part (5 of 10 would send them as is) | Follow-up mode: the client's answer updates the brief instead of starting again |
-| 4 of 10 said "maybe" to real use. The step after the questions is a quote, which the brief alone does not give | Estimate tab: a price range from the confirmed scope, copyable into a quote or downloadable as a PDF quotation |
-| Deadlines are tracked in calendars, not in another tool | Schedule tab with a calendar file and Google Calendar links, checked against the freelancer's own calendar for clashes |
 
