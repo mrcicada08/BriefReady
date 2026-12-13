@@ -2,7 +2,7 @@
 
 ## Round 3
 
-Full mapping to the Round 3 criteria: [`ROUND3-SUBMISSION.md`](ROUND3-SUBMISSION.md).
+[`ROUND3-SUBMISSION.md`](ROUND3-SUBMISSION.md).
 
 ### New features
 
