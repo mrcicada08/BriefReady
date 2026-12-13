@@ -1,5 +1,4 @@
-// Accuracy run on the 30-request test set (Round 1 plan, §7).
-//
+
 //   npm run eval                        → rules only, no API key needed
 //   npm run eval -- --mode adversarial  → a mock model that invents details on purpose
 //   npm run eval -- --mode live         → the real model (needs GEMINI_API_KEY)
