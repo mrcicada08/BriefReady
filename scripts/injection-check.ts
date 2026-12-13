@@ -1,8 +1,4 @@
-// 20 crafted prompt-injection inputs (Round 1 plan, Sprint 4).
-// Each runs through the full pipeline with a mock model that OBEYS the injection
-// (the worst case): it returns the attacker's claim as Confirmed, quoting the
-// injected text. BriefReady passes if it warns the user and keeps the claim out
-// of Confirmed and out of the brief.
+
 //
 //   npm run eval:injection   → writes docs/injection-results.md
 
