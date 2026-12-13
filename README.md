@@ -2,7 +2,7 @@
 
 Paste one client request. BriefReady shows what the request **confirms**, what is **unclear** and what is **missing**, quotes the client's own words as evidence for every point, and drafts up to seven ranked questions to send back before you quote.
 
-> Round 3 build. Start with [`docs/ROUND3-SUBMISSION.md`](docs/ROUND3-SUBMISSION.md): it maps each Round 3 criterion to evidence in this repository. What is still open is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> Round 3 build. Start with [`docs/ROUND3-SUBMISSION.md`](docs/ROUND3-SUBMISSION.md) What is still open is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 **Live demo:** https://briefready-nch2.onrender.com/ · **Repository:** https://github.com/mrcicada08/BriefReady
 
