@@ -16,7 +16,7 @@ The model only proposes. Every label is decided by code in `server/verifier.ts`.
 |---|---|---|
 | Google Gemini API (`@google/genai` SDK, `generateContent`) | Extraction | The (optionally masked) request and the checklist for its type |
 | OpenAI Chat Completions (optional) | Backup extraction | Same |
-| Google AI Studio / Cloud Run, or Render | Hosting | Nothing stored by the app |
+| Render | Hosting | Nothing stored by the app |
 | GitHub | Source repository | Code only |
 | Google Fonts (browser) | Fraunces, Plus Jakarta Sans, IBM Plex Mono | Standard font requests |
 
