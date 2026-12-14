@@ -172,8 +172,7 @@ async function handleAnalyse(req: Request, res: Response): Promise<void> {
       }),
     );
 
-    // Per Round 1 Plan: when the model fails or times out, still return the deterministic
-    // vague-word sweep and full Missing scoping checklist alongside a transparent notice.
+    
     const fallback = buildDeterministicFallbackAnalysis(requestText, projectType, userMessage);
     res.json(fallback);
   }
@@ -262,7 +261,7 @@ export async function createApp({ withFrontend = true } = {}) {
     res.json({ ...result, errorType });
   });
 
-  // Support both /api/analyse (Round 1 Plan spelling) and /api/analyze
+  
   app.post('/api/analyse', handleAnalyse);
   app.post('/api/analyze', handleAnalyse);
   app.post('/api/followup', handleFollowUp);
