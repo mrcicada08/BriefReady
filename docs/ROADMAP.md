@@ -14,7 +14,7 @@ BriefReady's goal is that a freelancer never quotes on a guess. Round 3 closed t
 | Estimate hours are generic starting points per project type | Every freelancer works at a different speed. | Remember each freelancer's own hours per item in the browser and suggest those next time. |
 | Each browser keeps one project at a time | Freelancers handle several clients. | A project list in the browser (still no sign-in, nothing on our server). |
 
-## Next: three steps after Round 3
+## Next:
 
 1. **Saved projects and a clash check across them.** Several projects in the browser, and a warning when two projects' milestones fall on the same days. (This was in our first improvement idea; we dropped it from Round 3 to finish the planner properly.)
 2. **Learn from the freelancer's own numbers.** After a project, the freelancer enters the real hours; next time the estimator suggests those.
