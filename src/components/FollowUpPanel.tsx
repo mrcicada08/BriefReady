@@ -52,14 +52,7 @@ export const FollowUpPanel: React.FC<FollowUpPanelProps> = ({ replies, openCount
           <label htmlFor="followup-reply" className="sr-only">
             Client reply
           </label>
-          <textarea
-            id="followup-reply"
-            value={text}
-            onChange={(e) => setText(e.target.value.slice(0, MAX_REQUEST_CHARS))}
-            rows={6}
-            placeholder={'e.g.\n1. 5 pages: Home, Menu, Gallery, Order, Contact\n2. Online ordering and a contact form\n3. Launch by 20 January'}
-            className="mt-3 w-full resize-y border border-[#E5DFD3] bg-white p-3 text-sm leading-relaxed text-[#1C1917] placeholder:text-[#57534E]/60 focus:border-[#1E3A8A] focus:outline-none"
-          />
+          
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex items-center gap-2 text-xs text-[#57534E]">
