@@ -10,7 +10,7 @@ const CAL = [
   'BEGIN:VCALENDAR',
   'BEGIN:VEVENT',
   'DTSTART;VALUE=DATE:20261224',
-  'DTEND;VALUE=DATE:20261226', // exclusive: busy 24 and 25 Dec
+  'DTEND;VALUE=DATE:20261226', // exclusive: 25 Dec
   'SUMMARY:Family trip\\, Goa',
   'END:VEVENT',
   'BEGIN:VEVENT',
