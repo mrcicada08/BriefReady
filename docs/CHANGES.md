@@ -14,26 +14,6 @@
 | Replies shown under the request with their own highlights; every quote says which text it came from | `src/components/OriginalRequestPane.tsx`, `src/components/ScopeAuditTab.tsx` |
 | Estimate, schedule and replies included in Markdown and plain-text exports | `src/utils/exporters.ts` |
 
-### Merged from the team's own improvement modules
-
-The team built a follow-up module, a standalone deadline planner and a cost-estimator plan in parallel. Their best features were merged into the main app, with tests:
-
-| From | Feature | Files |
-|---|---|---|
-| Follow-up module | Hedged answers ("around", "maybe", "I think") stay Unclear, with a question about the hedge | `server/followup.ts` |
-| Follow-up module | Our own questions quoted back, and ">" lines, never count as answers | `server/followup.ts` |
-| Follow-up module | Conflicts for review rounds and page counts, and between two replies (only like-for-like counts are compared) | `server/followup.ts`, `server/rules.ts` (`unitCounts`, `statesDifferentValue`) |
-| Follow-up module | Earlier conflicts marked "Settled by Client reply N" once answered | `src/utils/followup.ts`, `src/components/ScopeAuditTab.tsx`, `src/types/brief.ts` |
-| Follow-up module | A client's confirmed answer replaces your own resolution, keeping your note | `server/followup.ts`, `src/utils/followup.ts` |
-| Follow-up module | Undo client reply (last 5, memory only) | `src/App.tsx`, `src/components/FollowUpPanel.tsx` |
-| Follow-up module | Question email and chat worded as a follow-up after a reply | `src/utils/exporters.ts` |
-| Deadline planner | Clash check against your own calendar (.ics or .csv, read in the browser only), with a move to the next free working day | `src/utils/calendarImport.ts`, `src/components/ScheduleTab.tsx` |
-| Deadline planner | A note per milestone, exported into the calendar event | `src/utils/schedule.ts`, `src/components/ScheduleTab.tsx` |
-| Deadline planner | Calendar file options: all-day or timed, reminder time, which milestones get reminders | `src/utils/schedule.ts`, `src/components/ScheduleTab.tsx` |
-| Cost-estimator plan | Other costs, a rate per item, a fixed-price option, and a cost breakdown | `src/utils/estimate.ts`, `src/components/EstimateTab.tsx` |
-| Cost-estimator plan | Quotation as PDF (printed by the browser; all text escaped) | `src/utils/estimate.ts` (`quotationHtml`), `src/components/EstimateTab.tsx` |
-
-Also fixed while merging: a numbered answer is no longer forced onto the numbered question when it plainly answers a different one (for example, a client who answers out of order).
 
 ### Round 2 bugs fixed
 
