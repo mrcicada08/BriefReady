@@ -19,7 +19,7 @@ const statusAfter = (r: FollowUpResult, key: string) => r.updates.find((u) => u.
 
 describe('follow-up mode: rules only', () => {
   const numbered = `Thanks! Answers:
-1. 5 pages: Home, Menu, Gallery, Order and Contact
+1. 5 pages - Home, Menu, Gallery, Order and Contact
 2. Online ordering and a contact form
 3. I will send all the photos and text
 4. Launch by 20 January please
