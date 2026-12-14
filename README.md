@@ -87,7 +87,7 @@ This is an Express server that also serves the built React app, so it needs a No
 4. After deploying, open `https://<your-app>/api/health`. It should return `{"ok":true,"ai":true}`.
 5. Then open `https://<your-app>/api/health/model`. It makes one tiny model call and shows whether the key, model name and quota work, and if not, why.
 
-Free instances sleep when idle; open the link a minute before the demo.
+Free instances sleep when idle.
 
 ## Repository map
 
