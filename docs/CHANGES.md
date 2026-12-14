@@ -32,7 +32,7 @@ Tests: 37 → 111. Label agreement (rules only): 97.0% → 97.7%. The first-anal
 
 ---
 
-## Round 2: what changed from the first AI Studio version
+## Round 2: what changed from the first version
 
 Every change below comes from a review of the earlier code (commit `17bc8b0`). Each one is covered by a test or a script in this repository.
 
